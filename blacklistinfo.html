@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#f9f9f7">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Erişim engellendi · Lui</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #f9f9f7; color: #111;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  body.dark { background: #121214; color: #f2f2f3; color-scheme: dark; }
+
+  .page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 28px max(28px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+
+  .icon-wrap {
+    width: 72px; height: 72px; border-radius: 20px;
+    background: rgba(255, 59, 48, 0.12);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 22px;
+  }
+  body.dark .icon-wrap { background: rgba(255, 69, 58, 0.18); }
+  .icon-wrap svg {
+    width: 36px; height: 36px;
+    stroke: #ff3b30; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  h1 {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.03em;
+    margin-bottom: 28px;
+  }
+
+  .card {
+    width: 100%; max-width: 340px;
+    background: #fff;
+    border-radius: 18px;
+    padding: 18px 20px;
+    text-align: left;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+  }
+  body.dark .card {
+    background: #1e1e21;
+    box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    font-size: 14.5px;
+  }
+  .row + .row {
+    border-top: 1px solid rgba(0,0,0,.07);
+  }
+  body.dark .row + .row {
+    border-top-color: rgba(255,255,255,.10);
+  }
+  .label {
+    color: #8e8e93;
+    flex-shrink: 0;
+  }
+  body.dark .label { color: #9a9aa0; }
+  .value {
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+    color: #111;
+  }
+  body.dark .value { color: #f2f2f3; }
+
+  .reason {
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(0,0,0,.07);
+  }
+  body.dark .reason {
+    border-top-color: rgba(255,255,255,.10);
+  }
+  .reason-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: #8e8e93;
+    letter-spacing: 0.02em;
+    margin-bottom: 6px;
+  }
+  body.dark .reason-title { color: #9a9aa0; }
+  .reason-text {
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: #111;
+    font-weight: 500;
+  }
+  body.dark .reason-text { color: #e8e8ea; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="icon-wrap">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+    </div>
+    <h1>Erişim engellendi</h1>
+
+    <div class="card" id="card">
+      <div class="row">
+        <span class="label">Cihaz</span>
+        <span class="value" id="deviceName">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Yasak türü</span>
+        <span class="value" id="banType">—</span>
+      </div>
+      <div class="row" id="untilRow" hidden>
+        <span class="label">Bitiş</span>
+        <span class="value" id="banUntil">—</span>
+      </div>
+      <div class="row" id="remainRow" hidden>
+        <span class="label">Kalan süre</span>
+        <span class="value" id="remain">—</span>
+      </div>
+      <div class="reason">
+        <div class="reason-title">Yasak nedeni</div>
+        <div class="reason-text" id="reasonText">—</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('qds_dark') === '1') document.body.classList.add('dark');
+      } catch (_) {}
+
+      let info = null;
+      try {
+        info = JSON.parse(sessionStorage.getItem('lui_ban_info') || 'null');
+      } catch (_) {}
+
+      const deviceEl = document.getElementById('deviceName');
+      const typeEl = document.getElementById('banType');
+      const untilRow = document.getElementById('untilRow');
+      const untilEl = document.getElementById('banUntil');
+      const remainRow = document.getElementById('remainRow');
+      const remainEl = document.getElementById('remain');
+      const reasonEl = document.getElementById('reasonText');
+
+      if (!info) {
+        deviceEl.textContent = 'Bilinmiyor';
+        typeEl.textContent = 'Kısıtlama';
+        reasonEl.textContent = 'Bu cihazda erişim kısıtlandı.';
+        return;
+      }
+
+      deviceEl.textContent = info.ad || 'Bu cihaz';
+      reasonEl.textContent = info.neden || 'Bu cihaz modeli kısıtlandı.';
+
+      if (info.permanent) {
+        typeEl.textContent = 'Kalıcı';
+        return;
+      }
+
+      typeEl.textContent = 'Geçici';
+      untilRow.hidden = false;
+      remainRow.hidden = false;
+
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function formatTs(ms) {
+        if (!ms) return '—';
+        const d = new Date(ms);
+        return d.getDate() + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() +
+          ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      untilEl.textContent = formatTs(info.banUntil);
+
+      function sureYaz(ms) {
+        let sn = Math.floor(ms / 1000);
+        const birimler = [
+          ['yıl', 365 * 86400],
+          ['ay', 30 * 86400],
+          ['gün', 86400],
+          ['sa', 3600],
+          ['dk', 60],
+          ['sn', 1]
+        ];
+        const parcalar = [];
+        for (const [ad, saniye] of birimler) {
+          const n = Math.floor(sn / saniye);
+          sn -= n * saniye;
+          if (n > 0) parcalar.push(n + ' ' + ad);
+        }
+        return parcalar.length ? parcalar.join(' ') : '0 sn';
+      }
+
+      // Sunucu saati ile telefon saati arasındaki fark (kontrol ile aynı saati kullan)
+      const saatFarki = (typeof info.serverNow === 'number') ? (info.serverNow - (info.clientNow || Date.now())) : 0;
+
+      function guncelleKalan() {
+        const kalan = (info.banUntil || 0) - (Date.now() + saatFarki);
+        if (kalan <= 0) {
+          remainEl.textContent = 'Süre doldu';
+          if (!window.__yonlendi) {
+            window.__yonlendi = true;
+            try { sessionStorage.removeItem('lui_ban_info'); } catch (_) {}
+            setTimeout(function () { location.replace('newindex.html'); }, 800);
+          }
+          return;
+        }
+        remainEl.textContent = sureYaz(kalan);
+      }
+
+      guncelleKalan();
+      setInterval(guncelleKalan, 1000);
+    })();
+  </script>
+</body>
+</html>

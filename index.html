@@ -1,0 +1,2419 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#f9f9f7">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Lui</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; height: var(--app-h, 100%); margin: 0; background: #f9f9f7; overflow: hidden; }
+  body {
+    background: #f9f9f7; color: #111;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  button, a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; outline: none; }
+
+  /* Üst sağ menü butonu */
+  :root { --vt: 0px; --kb: 0px; }
+  .top { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px) + var(--vt)); right: 12px; z-index: 10; display: flex; align-items: flex-start; gap: 8px; }
+  .menu-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: #fff; border: 1px solid #e2e2e2; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  /* Yeni sohbet tuşu menüyle ilgisiz: .top'un dışında, blur'un (z-index 9) ARKASINDA kalır */
+  html body .menu-btn.new-chat-btn {
+    position: fixed; z-index: 8;
+    top: calc(12px + env(safe-area-inset-top, 0px) + var(--vt));
+    right: 60px;
+  }
+  .menu-btn.new-chat-btn svg { width: 19px; height: 19px; }
+  .menu-btn svg { width: 20px; height: 20px; transition: transform .25s ease; pointer-events: none; }
+  .menu-btn.open svg { transform: rotate(180deg); }
+
+  .menu {
+    position: absolute; top: 48px; right: 0; min-width: 0; width: max-content;
+    background: #fff; border: 1px solid #e2e2e2; border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.10);
+    padding: 6px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-10px) scale(.6); transform-origin: top right;
+    transition: opacity .15s ease-in, transform .15s ease-in, visibility 0s linear .15s;
+  }
+  .menu.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .18s ease-out, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+  }
+  /* Yukarı ok menüsü açılınca arkaya blur (ok tuşu ve menü .top içinde, z-index 10 ile net kalır) */
+  .menu-backdrop {
+    position: fixed; inset: 0; z-index: 9;
+    background: rgba(0, 0, 0, 0.14);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .18s ease, visibility 0s linear .18s;
+  }
+  .menu-backdrop.show {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity .18s ease, visibility 0s;
+  }
+  .menu-item { opacity: 0; transform: translateX(8px); transition: opacity .15s ease, transform .15s ease; }
+  .menu.show .menu-item { opacity: 1; transform: none; transition: opacity .25s ease .08s, transform .3s ease .08s; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    color: #111; font: inherit; font-size: 15px; text-align: left;
+    padding: 10px 14px; border: none; border-radius: 10px; background: transparent; cursor: pointer;
+  }
+  .menu-item:active { background: #ebebeb; }
+  .menu-item svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
+  .menu-item.danger, body.dark .menu-item.danger { color: #ff3b30; }
+
+  main {
+    flex: 1;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 14px var(--cpad, 140px);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .msg {
+    align-self: flex-end; max-width: 80%; background: #f0f0f0; color: #111;
+    border-radius: 18px; padding: 10px 14px; font-size: 16px; line-height: 22px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    transition: transform .15s ease, background .15s ease;
+    cursor: pointer;
+  }
+  .msg.pressing {
+    transform: scale(0.97);
+    background: #e4e4e2;
+  }
+
+  /* Kullanıcı mesajı basılı tutma (Context Menu) */
+  .msg-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .18s ease, visibility 0s linear .18s;
+  }
+  .msg-backdrop.show {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity .18s ease, visibility 0s;
+  }
+  .msg-popover {
+    position: fixed; z-index: 41;
+    min-width: 210px; max-width: 260px;
+    background: #fff;
+    border: 1px solid #e4e4e2;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+    overflow: hidden;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-10px) scale(.6); transform-origin: top right;
+    transition: opacity .15s ease-in, transform .15s ease-in, visibility 0s linear .15s;
+  }
+  .msg-popover.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .18s ease-out, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+  }
+  .msg-pop-time, .msg-pop-btn { opacity: 0; transform: translateX(8px); transition: opacity .15s ease, transform .15s ease; }
+  .msg-popover.show .msg-pop-time, .msg-popover.show .msg-pop-btn { opacity: 1; transform: none; transition: opacity .25s ease .08s, transform .3s ease .08s; }
+  .msg-pop-time {
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: #6e6e73;
+    background: #fafaf8;
+    border-bottom: 1px solid #ececea;
+    line-height: 1.35;
+  }
+  .msg-pop-btn {
+    width: 100%;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px;
+    border: none; background: #fff;
+    color: #111; font: inherit; font-size: 15px;
+    cursor: pointer; text-align: left;
+  }
+  .msg-pop-btn:active { background: #f2f2f0; }
+  .msg-pop-btn svg { width: 18px; height: 18px; color: #333; flex: none; }
+
+  /* Yazı kapsülü */
+  .composer {
+    position: fixed; left: 0; right: 0; bottom: var(--kb); z-index: 5;
+    padding: 0 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: none; pointer-events: none;
+  }
+  .capsule { pointer-events: auto; }
+  .down-btn {
+    position: absolute; right: 14px; top: -50px; width: 38px; height: 38px; border-radius: 50%;
+    background: #fff; border: 1px solid #e2e2e2; box-shadow: 0 1px 6px rgba(0,0,0,.10);
+    display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px);
+    transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+    z-index: 6;
+  }
+  .down-btn.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s;
+  }
+  .down-btn:active { background: #f0f0ee; }
+  .down-btn svg { width: 20px; height: 20px; pointer-events: none; }
+  .capsule {
+    background: #fff; border: 1px solid #e6e6e3; border-radius: 28px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    padding: 16px 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .send { margin-right: 0; }
+  .plus {
+    width: 34px; height: 34px; border-radius: 50%; border: none; padding: 0;
+    background: #efefec; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    position: relative; z-index: 52;
+  }
+  .plus:active { background: #dcdcd8; }
+  .plus svg { width: 22px; height: 22px; pointer-events: none; }
+  textarea {
+    width: 100%; background: transparent; border: none; outline: none; resize: none;
+    color: #111; font: inherit; font-size: 16px; line-height: 28px;
+    height: 28px; max-height: 140px; padding: 0 0 0 6px; margin: 0; overflow-y: auto;
+  }
+  textarea::placeholder { color: #999; }
+  .send {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; padding: 0;
+    background: #c8c8c8; display: flex; align-items: center; justify-content: center;
+    cursor: not-allowed; transition: background .2s ease, box-shadow .2s ease;
+  }
+  .send.active {
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 45%, #8b5cf6 100%);
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+    cursor: pointer;
+  }
+  .send.stopping {
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 45%, #8b5cf6 100%);
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+    cursor: pointer;
+  }
+  .send svg { width: 18px; height: 18px; pointer-events: none; }
+  .send .stop-square {
+    width: 12px; height: 12px; border-radius: 2.5px; background: #fff;
+  }
+
+  /* Yapay zeka yanıtı ve altındaki ChatGPT tarzı kopyala butonu */
+  .ai-wrap {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ai {
+    color: #111; font-size: 16px; line-height: 26px;
+    white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 4px;
+  }
+  .ai.err { color: #b3261e; }
+  .ai-actions {
+    display: flex; align-items: center; gap: 6px;
+    padding: 0 2px;
+    opacity: 0; visibility: hidden;
+    transition: opacity .2s ease;
+  }
+  .ai-actions.show {
+    opacity: 1; visibility: visible;
+  }
+  .copy-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 30px; padding: 0 8px; border-radius: 8px;
+    border: none; background: transparent; color: #5f6368;
+    font: inherit; font-size: 13px; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .copy-btn:hover, .copy-btn:active {
+    background: #ecece9; color: #111;
+  }
+  .copy-btn svg {
+    width: 16px; height: 16px; flex: none; pointer-events: none;
+  }
+  .copy-btn.copied {
+    color: #111;
+  }
+  .ai-note { font-size: 13px; color: #9a9a9e; padding: 0 4px; }
+  .ai-note[hidden] { display: none; }
+
+  .dots { display: flex; gap: 6px; align-items: center; height: 26px; padding: 2px 4px; align-self: flex-start; flex-shrink: 0; }
+  .dots span { width: 8px; height: 8px; border-radius: 50%; background: #000; animation: ziplama 1.1s ease-in-out infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; }
+  .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes ziplama { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px); } }
+
+  /* Artı menüsü — soru basılı tutma blur’u ile aynı stil */
+  .plus-backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .18s ease, visibility 0s linear .18s;
+  }
+  .plus-backdrop.show {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity .18s ease, visibility 0s;
+  }
+
+  /* Kompakt dosya seç menüsü — artıya yakın */
+  .plus-menu {
+    position: fixed; z-index: 52;
+    min-width: 160px; max-width: 200px;
+    background: #fff;
+    border: 1px solid #e4e4e2;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+    overflow: hidden;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(10px) scale(.6); transform-origin: bottom left;
+    transition: opacity .15s ease-in, transform .15s ease-in, visibility 0s linear .15s;
+  }
+  .plus-menu.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .18s ease-out, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+  }
+  .plus-menu-item { opacity: 0; transform: translateX(8px); transition: opacity .15s ease, transform .15s ease; }
+  .plus-menu.show .plus-menu-item { opacity: 1; transform: none; transition: opacity .25s ease .08s, transform .3s ease .08s; }
+  .plus-menu-item {
+    width: 100%;
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    border: none; background: #fff;
+    color: #111; font: inherit; font-size: 15px;
+    cursor: pointer; text-align: left;
+  }
+  .plus-menu-item:active { background: #f2f2f0; }
+  .plus-menu-item svg { width: 20px; height: 20px; flex: none; color: #333; pointer-events: none; }
+  .plus-menu-item span { flex: 1; }
+
+  /* Üst ve alt kenar: kademeli (progressive) liquid glass blur */
+  .glass-edge { position: fixed; left: 0; right: 0; z-index: 4; pointer-events: none; }
+  .glass-top { top: var(--vt); height: calc(115px + env(safe-area-inset-top, 0px));
+    background: linear-gradient(to bottom, rgba(249,249,247,.42), rgba(249,249,247,0)); }
+  .glass-bottom { bottom: var(--kb); height: calc(var(--cpad, 140px) + 38px);
+    background: linear-gradient(to top, rgba(249,249,247,.42), rgba(249,249,247,0)); }
+  .glass-edge i { position: absolute; inset: 0; display: block; }
+  .glass-edge i:nth-child(1) { -webkit-backdrop-filter: blur(1px) saturate(1.4); backdrop-filter: blur(1px) saturate(1.4); }
+  .glass-edge i:nth-child(2) { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  .glass-edge i:nth-child(3) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .glass-edge i:nth-child(4) { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .glass-top i:nth-child(1) { -webkit-mask-image: linear-gradient(to bottom,#000 0%,#000 40%,transparent 72%); mask-image: linear-gradient(to bottom,#000 0%,#000 40%,transparent 72%); }
+  .glass-top i:nth-child(2) { -webkit-mask-image: linear-gradient(to bottom,#000 0%,#000 25%,transparent 55%); mask-image: linear-gradient(to bottom,#000 0%,#000 25%,transparent 55%); }
+  .glass-top i:nth-child(3) { -webkit-mask-image: linear-gradient(to bottom,#000 0%,#000 12%,transparent 40%); mask-image: linear-gradient(to bottom,#000 0%,#000 12%,transparent 40%); }
+  .glass-top i:nth-child(4) { -webkit-mask-image: linear-gradient(to bottom,#000 0%,transparent 25%); mask-image: linear-gradient(to bottom,#000 0%,transparent 25%); }
+  .glass-bottom i:nth-child(1) { -webkit-mask-image: linear-gradient(to top,#000 0%,#000 40%,transparent 72%); mask-image: linear-gradient(to top,#000 0%,#000 40%,transparent 72%); }
+  .glass-bottom i:nth-child(2) { -webkit-mask-image: linear-gradient(to top,#000 0%,#000 25%,transparent 55%); mask-image: linear-gradient(to top,#000 0%,#000 25%,transparent 55%); }
+  .glass-bottom i:nth-child(3) { -webkit-mask-image: linear-gradient(to top,#000 0%,#000 12%,transparent 40%); mask-image: linear-gradient(to top,#000 0%,#000 12%,transparent 40%); }
+  .glass-bottom i:nth-child(4) { -webkit-mask-image: linear-gradient(to top,#000 0%,transparent 25%); mask-image: linear-gradient(to top,#000 0%,transparent 25%); }
+
+  /* Blur'un üstünde net kalan kopyalar */
+  .plus-float { position: fixed; z-index: 53; display: none; margin: 0; }
+  .plus-float.show { display: flex; }
+  .msg-float {
+    position: fixed; z-index: 42; margin: 0; max-width: none;
+    pointer-events: none; transform: none !important; transition: none;
+    background: #f0f0f0; overflow: auto;
+  }
+  /* Performans modunda solid kalsın */
+  body.perf .msg-float { background: #f0f0f0 !important; }
+  body.dark.perf .msg-float { background: #2a2a2e !important; }
+
+  /* Seçilen dosya satırı (indirilebilir) */
+  .file-chip {
+    align-self: flex-end;
+    max-width: 80%;
+    display: flex; align-items: center; gap: 10px;
+    background: #f0f0f0; border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 14px; color: #111;
+  }
+  .file-chip svg { width: 18px; height: 18px; flex: none; color: #555; }
+  .file-chip a {
+    color: #1a73ff; text-decoration: none; font-weight: 500;
+    -webkit-user-select: none; user-select: none;
+  }
+  .file-chip a:active { opacity: 0.7; }
+  /* Performans modu anahtarı */
+  .perf-item { justify-content: flex-start; }
+  .toggle {
+    margin-left: auto; flex: none; width: 38px; height: 22px; border-radius: 11px;
+    background: #c9c9cc; position: relative; transition: background .2s ease; pointer-events: none;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s ease;
+  }
+  .perf-item.on .toggle { background: #1a73ff; }
+  .perf-item.on .toggle::after { transform: translateX(16px); }
+  .menu { min-width: 0; width: max-content; }
+
+  /* ===== Liquid glass (Performans modu KAPALIYKEN) ===== */
+  body:not(.perf) .capsule,
+  body:not(.perf) .menu,
+  body:not(.perf) .menu-btn,
+  body:not(.perf) .down-btn,
+  body:not(.perf) .msg-popover,
+  body:not(.perf) .plus-menu,
+  body:not(.perf) .plus,
+  body:not(.perf) .msg,
+  body:not(.perf) .copy-btn,
+  body:not(.perf) .msg-float {
+    background: rgba(255,255,255,.48);
+    border: 1px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8);
+    backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  body:not(.perf) .plus {
+    background: rgba(255,255,255,.4);
+    box-shadow: 0 2px 8px rgba(0,0,0,.08), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  body:not(.perf) .plus:active { background: rgba(0,0,0,.08); }
+  body:not(.perf) .down-btn:active { background: rgba(255,255,255,.7); }
+  body:not(.perf) .msg-pop-btn,
+  body:not(.perf) .plus-menu-item { background: transparent; }
+  body:not(.perf) .msg-pop-time { background: rgba(255,255,255,.25); border-bottom-color: rgba(0,0,0,.07); }
+  body:not(.perf) .msg-pop-btn:active,
+  body:not(.perf) .plus-menu-item:active,
+  body:not(.perf) .menu-item:active { background: rgba(0,0,0,.07); }
+
+  /* Karanlık mod liquid glass */
+  body.dark:not(.perf) .capsule,
+  body.dark:not(.perf) .menu,
+  body.dark:not(.perf) .menu-btn,
+  body.dark:not(.perf) .down-btn,
+  body.dark:not(.perf) .msg-popover,
+  body.dark:not(.perf) .plus-menu,
+  body.dark:not(.perf) .plus,
+  body.dark:not(.perf) .msg,
+  body.dark:not(.perf) .copy-btn,
+  body.dark:not(.perf) .msg-float {
+    background: rgba(44,44,50,.5);
+    border-color: rgba(255,255,255,.14);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.06),
+                inset 0 1px 1px rgba(255,255,255,.2), inset 0 -1px 1px rgba(0,0,0,.3);
+  }
+  body.dark:not(.perf) .plus {
+    background: rgba(44,44,50,.45);
+  }
+  body.dark:not(.perf) .msg-pop-time { background: rgba(255,255,255,.08); border-bottom-color: rgba(255,255,255,.08); }
+  body.dark:not(.perf) .msg-pop-btn:active,
+  body.dark:not(.perf) .plus-menu-item:active,
+  body.dark:not(.perf) .menu-item:active { background: rgba(255,255,255,.12); }
+
+  /* ===== Performans modu AÇIKKEN: tüm blur / cam efektleri kapalı ===== */
+  body.perf .glass-edge { display: none; }
+  body.perf *, body.perf *::before, body.perf *::after {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  /* ===== iPhone tarzı cam etkileşimi: ışık parmağı takip eder, kenarda durur ===== */
+  body:not(.perf) .menu-btn { position: relative; }
+  body:not(.perf) :is(.menu-btn, .down-btn, .plus, .menu, .msg-popover, .plus-menu) { touch-action: none; }
+  body:not(.perf) :is(.menu, .menu-btn, .down-btn, .msg-popover, .plus-menu, .plus, .send, .msg, .copy-btn)::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: -1; opacity: 0; transition: opacity .28s ease;
+    background:
+      radial-gradient(circle var(--gr, 90px) at var(--gx, 50%) var(--gy, 50%),
+        rgba(255,255,255,var(--ga,.55)) 0%, rgba(255,255,255,calc(var(--ga,.55) * .65)) 30%,
+        rgba(255,255,255,calc(var(--ga,.55) * .25)) 62%, rgba(255,255,255,0) 100%),
+      rgba(0,0,0,.04);
+  }
+  body:not(.perf) { --ga: .55; }
+  body.dark:not(.perf) { --ga: .32; }
+  body:not(.perf) .msg-float::before { display: none !important; }
+  body:not(.perf) .glow-on::before { opacity: 1; transition: opacity .12s ease; }
+  /* Gönder tuşu ve gönderilen mesaj da cam etkileşimi alır */
+  body:not(.perf) .send { position: relative; isolation: isolate; touch-action: none; }
+  body:not(.perf) .msg:not(.msg-float) { position: relative; isolation: isolate; }
+  /* Pressing sırasında solid rengi ezme, cam kalsın */
+  body:not(.perf) .msg.pressing {
+    transform: none;
+    background: rgba(255,255,255,.55);
+  }
+  body.dark:not(.perf) .msg.pressing {
+    background: rgba(44,44,50,.62);
+  }
+
+  /* Basılı tutulan mesaj hafifçe "kalkar" */
+  @keyframes msgLift { from { scale: 1; } to { scale: 1.045; } }
+  body:not(.perf) .msg-float {
+    animation: msgLift .5s cubic-bezier(.2,1.4,.3,1) forwards;
+    box-shadow: 0 10px 28px rgba(0,0,0,.18);
+  }
+
+  /* ===== Karanlık mod ===== */
+  html.dark, body.dark { background: #121214; }
+  body.dark { color: #f2f2f3; color-scheme: dark; }
+  body.dark svg[stroke="#000"] { stroke: #f2f2f3; }
+  body.dark .msg, body.dark .file-chip { background: #2a2a2e; color: #f2f2f3; }
+  body.dark .msg-float { background: #2a2a2e; }
+  body.dark .msg.pressing { background: #34343a; }
+  /* Glass açıkken dark solid ezmesin (yukarıdaki dark:not(.perf) kuralları geçerli olsun) */
+  body.dark:not(.perf) .msg,
+  body.dark:not(.perf) .msg-float { background: rgba(44,44,50,.5); }
+  body.dark:not(.perf) .msg.pressing { background: rgba(44,44,50,.62); }
+  body.dark .file-chip svg { color: #bbb; }
+  body.dark .ai { color: #f2f2f3; }
+  body.dark .ai.err { color: #ff8a80; }
+  body.dark .dots span { background: #fff; }
+  body.dark textarea { color: #f2f2f3; }
+  body.dark textarea::placeholder { color: #7d7d83; }
+  body.dark .send { background: #3a3a3e; }
+  body.dark .send.active, body.dark .send.stopping {
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 45%, #8b5cf6 100%);
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.4);
+  }
+  body.dark .copy-btn { color: #a0a0a6; }
+  body.dark .copy-btn:hover, body.dark .copy-btn:active { background: #2a2a2e; color: #fff; }
+  body.dark .copy-btn.copied { color: #5bd68a; }
+  body.dark .menu-item, body.dark .msg-pop-btn, body.dark .plus-menu-item { color: #f2f2f3; }
+  body.dark :is(.msg-pop-btn, .plus-menu-item) svg { color: #ddd; }
+  body.dark .msg-pop-time { color: #9a9aa0; }
+  body.dark .toggle { background: #4a4a50; }
+  body.dark .msg-backdrop, body.dark .plus-backdrop, body.dark .menu-backdrop { background: rgba(0,0,0,.4); }
+  body.dark .glass-top { background: linear-gradient(to bottom, rgba(18,18,20,.42), rgba(18,18,20,0)); }
+  body.dark .glass-bottom { background: linear-gradient(to top, rgba(18,18,20,.42), rgba(18,18,20,0)); }
+
+  /* karanlık + performans (düz, blur'suz) */
+  body.dark.perf :is(.menu-btn, .menu, .down-btn, .capsule, .msg-popover, .plus-menu) {
+    background: #1e1e21; border-color: #35353a; box-shadow: 0 4px 16px rgba(0,0,0,.5);
+  }
+  body.dark.perf .plus { background: #2c2c30; }
+  body.dark.perf :is(.msg-pop-btn, .plus-menu-item) { background: #1e1e21; }
+  body.dark.perf .msg-pop-time { background: #26262a; border-bottom-color: #35353a; }
+  body.dark.perf :is(.msg-pop-btn, .plus-menu-item, .menu-item):active,
+  body.dark.perf .plus:active, body.dark.perf .down-btn:active { background: #2c2c30; }
+
+  /* karanlık + liquid glass */
+  body.dark:not(.perf) :is(.capsule, .menu, .menu-btn, .down-btn, .msg-popover, .plus-menu, .plus) {
+    background: rgba(44,44,50,.5);
+    border-color: rgba(255,255,255,.14);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.06),
+                inset 0 1px 1px rgba(255,255,255,.2), inset 0 -1px 1px rgba(0,0,0,.3);
+  }
+  body.dark:not(.perf) .plus { background: rgba(255,255,255,.1); }
+  body.dark:not(.perf) .msg-pop-time { background: rgba(255,255,255,.06); border-bottom-color: rgba(255,255,255,.1); }
+  body.dark:not(.perf) :is(.msg-pop-btn, .plus-menu-item, .menu-item):active,
+  body.dark:not(.perf) .plus:active, body.dark:not(.perf) .down-btn:active { background: rgba(255,255,255,.12); }
+
+  /* ===== Yeniden adlandır penceresi ===== */
+  .rn-overlay {
+    position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0); pointer-events: none;
+    transition: background .28s ease;
+  }
+  .rn-overlay.open { background: rgba(0,0,0,.42); pointer-events: auto; }
+  body.dark .rn-overlay.open { background: rgba(0,0,0,.55); }
+  body:not(.perf) .rn-overlay.open { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+  body.perf .rn-overlay.open { background: rgba(0,0,0,.30); }
+  .dlg {
+    position: fixed; z-index: 4; left: 50%; top: 40%;
+    width: min(86vw, 320px); padding: 18px 16px 16px;
+    background: #fff; border-radius: 22px; border: 1px solid #e4e4e2;
+    box-shadow: 0 16px 40px rgba(0,0,0,.2);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(-50%, -50%) scale(.92);
+    transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+  }
+  .dlg.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%);
+    transition: opacity .2s ease, transform .2s ease, visibility 0s;
+  }
+  body.dark .dlg { background: #1e1e21; border-color: #35353a; }
+  body:not(.perf) .dlg {
+    background: rgba(255,255,255,.48); border: 1px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+    filter: blur(10px); transform: translate(-50%, -50%) scale(.85);
+  }
+  body.dark:not(.perf) .dlg {
+    background: rgba(44,44,50,.5); border-color: rgba(255,255,255,.14);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.06),
+                inset 0 1px 1px rgba(255,255,255,.2), inset 0 -1px 1px rgba(0,0,0,.3);
+  }
+  body:not(.perf) .dlg.show {
+    filter: none; transform: translate(-50%, -50%);
+    transition: opacity .25s ease-out, transform .55s cubic-bezier(.2,1.25,.3,1), filter .35s ease-out, visibility 0s;
+  }
+  .dlg-title { text-align: center; font-size: 17px; font-weight: 650; margin-bottom: 12px; }
+  .dlg input {
+    width: 100%; height: 44px; border: none; border-radius: 14px; outline: none;
+    background: #f0f0f0; color: #111; padding: 0 14px; font: inherit; font-size: 16px;
+    -webkit-user-select: text; user-select: text;
+  }
+  body.dark .dlg input { background: #2a2a2e; color: #f2f2f3; }
+  .dlg-row { display: flex; gap: 10px; margin-top: 14px; }
+  .dlg-btn {
+    flex: 1; height: 44px; border: none; border-radius: 22px; font: inherit; font-size: 15px; font-weight: 600;
+    background: rgba(128,128,128,.18); color: inherit; cursor: pointer; box-shadow: none;
+  }
+  .dlg-btn.ok { background: #1a73ff; color: #fff; }
+  body:not(.perf) .dlg-btn { position: relative; isolation: isolate; touch-action: none; }
+  body:not(.perf) .dlg-btn::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: -1; opacity: 0; transition: opacity .28s ease;
+    background:
+      radial-gradient(circle var(--gr, 90px) at var(--gx, 50%) var(--gy, 50%),
+        rgba(255,255,255,var(--ga,.55)) 0%, rgba(255,255,255,calc(var(--ga,.55) * .65)) 30%,
+        rgba(255,255,255,calc(var(--ga,.55) * .25)) 62%, rgba(255,255,255,0) 100%),
+      rgba(0,0,0,.04);
+  }
+  /* İptal / Kaydet: basılıyken ışık görünsün (üstteki opacity:0 kuralını ezer) */
+  body:not(.perf) .dlg-btn.glow-on::before { opacity: 1; transition: opacity .12s ease; }
+  body:not(.perf) .menu.show > :nth-child(4) { transition-delay: .27s; }
+  body:not(.perf) .menu.show > :nth-child(5) { transition-delay: .32s; }
+
+  /* ===== Kopyala / yeniden yanıtla: kare gri kutucuk ===== */
+  .ai-actions { gap: 8px; }
+  .copy-btn {
+    width: 34px; height: 34px; padding: 0; justify-content: center;
+    border-radius: 10px; background: #ecece9; color: #5f6368;
+  }
+  .copy-btn:hover, .copy-btn:active { background: #e2e2de; color: #111; }
+  .copy-btn svg { width: 17px; height: 17px; }
+  body.dark .copy-btn { background: #2a2a2e; color: #a0a0a6; }
+  body.dark .copy-btn:hover, body.dark .copy-btn:active { background: #34343a; color: #fff; }
+  body:not(.perf) .copy-btn:hover, body:not(.perf) .copy-btn:active { background: rgba(255,255,255,.48); }
+  body.dark:not(.perf) .copy-btn, body.dark:not(.perf) .copy-btn:hover, body.dark:not(.perf) .copy-btn:active { background: rgba(44,44,50,.5); }
+  body:not(.perf) .copy-btn { position: relative; isolation: isolate; touch-action: none; background: rgba(255,255,255,.48); }
+  /* Kopyala / yeniden yanıtla: ışık baştan açık, basılı tutmaya gerek yok */
+  
+  .ai-actions { touch-action: none; }
+
+  /* ===== ORTAK MENÜ ANİMASYONU (tüm sayfalarda aynı) =====
+     Açılış: butondan yay gibi büyür. Kapanış: aynı noktaya doğru küçülerek geri gider, sonra kaybolur. */
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu) {
+    opacity: 0; visibility: hidden; pointer-events: none; filter: none;
+    transform: scale(.28);
+    transition: transform .36s cubic-bezier(.55,0,.35,1), opacity .22s ease .14s, visibility 0s linear .36s;
+  }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: transform .6s cubic-bezier(.22,1.22,.36,1), opacity .16s ease, visibility 0s;
+  }
+  html body:not(.zz) :is(.menu-item, .msg-pop-time, .msg-pop-btn, .plus-menu-item) {
+    opacity: 0; transform: translateY(-5px); filter: none;
+    transition: opacity .2s ease .08s, transform .2s ease;
+  }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show :is(.menu-item, .msg-pop-time, .msg-pop-btn, .plus-menu-item) {
+    opacity: 1; transform: none; filter: none;
+    transition: opacity .28s ease .1s, transform .5s cubic-bezier(.22,1.2,.36,1) .1s;
+  }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show > :nth-child(2) { transition-delay: .15s; }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show > :nth-child(3) { transition-delay: .2s; }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show > :nth-child(4) { transition-delay: .25s; }
+  html body:not(.zz) :is(.menu, .msg-popover, .plus-menu).show > :nth-child(5) { transition-delay: .3s; }
+
+  html body:not(.zz) .dlg {
+    filter: none; opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(-50%, -50%) scale(.82);
+    transition: transform .32s cubic-bezier(.55,0,.35,1), opacity .22s ease .1s, visibility 0s linear .32s;
+  }
+  html body:not(.zz) .dlg.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%);
+    transition: transform .55s cubic-bezier(.22,1.2,.36,1), opacity .18s ease, visibility 0s;
+  }
+  /* Arka plan bulanıklığı da yumuşakça gelip gitsin (bir anda kaybolmasın) */
+  html body:not(.perf):not(.zz) .rn-overlay { -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
+    transition: background .32s ease, -webkit-backdrop-filter .32s ease, backdrop-filter .32s ease; }
+  html body:not(.perf):not(.zz) .rn-overlay.open { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+
+  /* ===== Kopyala / yeniden yanıtla: gerçek liquid glass (diğer cam öğelerle aynı) ===== */
+  html body:not(.zz) .copy-btn, html body:not(.zz) .copy-btn:hover, html body:not(.zz) .copy-btn:active { color: #111; transition: none; }
+  html body.dark:not(.zz) .copy-btn, html body.dark:not(.zz) .copy-btn:hover, html body.dark:not(.zz) .copy-btn:active { color: #fff; }
+  html body.perf:not(.zz) .copy-btn { background: #f0f0f0; }
+  html body.dark.perf:not(.zz) .copy-btn { background: #2a2a2e; }
+  html body:not(.zz) .copy-btn.copied { color: #111; }
+  html body.dark:not(.zz) .copy-btn.copied { color: #5bd68a; }
+  html body:not(.zz) .copy-btn { position: relative; isolation: isolate; touch-action: none; }
+  body:not(.perf) .msg-float { overflow: hidden; }
+  /* Basılı tutup sürüklerken menüdeki satır vurgusu */
+  .msg-pop-btn.surukle { background: rgba(0,0,0,.08) !important; }
+  body.dark .msg-pop-btn.surukle { background: rgba(255,255,255,.14) !important; }
+  html body:not(.zz) .ai-actions { touch-action: none; transition: none; }
+  html body:not(.zz) .ai-actions.show { opacity: 1; }
+
+  /* Arka plan blur'u: sohbetler sayfasındakiyle aynı (artı menüsü + mesaja basılı tutma) */
+  html body:not(.zz) :is(.msg-backdrop, .plus-backdrop, .menu-backdrop) {
+    background: rgba(0,0,0,.42);
+    -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+    transition: opacity .28s ease, visibility 0s linear .28s;
+  }
+  html body:not(.zz) :is(.msg-backdrop, .plus-backdrop, .menu-backdrop).show { transition: opacity .28s ease, visibility 0s; }
+  html body.dark:not(.zz) :is(.msg-backdrop, .plus-backdrop, .menu-backdrop) { background: rgba(0,0,0,.55); }
+  html body.perf:not(.zz) :is(.msg-backdrop, .plus-backdrop, .menu-backdrop) { background: rgba(0,0,0,.30); }
+
+  /* ===== Model kapsülü (artının yanı) ===== */
+  .row-left { display: flex; align-items: center; gap: 8px; }
+  .plus.model-pill {
+    width: auto; height: 34px; padding: 0 14px; border-radius: 17px;
+    font: inherit; font-size: 13.5px; font-weight: 500; color: #333;
+    white-space: nowrap; background: #efefec; gap: 6px;
+  }
+  .plus.model-pill:active { background: #dcdcd8; }
+  .plus.model-pill .chev { width: 12px; height: 12px; opacity: .55; transition: transform .25s ease; }
+  .plus.model-pill.open .chev { transform: rotate(180deg); }
+  body:not(.perf) .plus.model-pill { background: rgba(255,255,255,.4); }
+  body:not(.perf) .plus.model-pill:active { background: rgba(0,0,0,.08); }
+  body.dark .plus.model-pill { color: #f2f2f3; }
+  body.dark.perf .plus.model-pill { background: #2c2c30; }
+  body.dark:not(.perf) .plus.model-pill { background: rgba(255,255,255,.1); }
+  .model-menu { min-width: 220px; max-width: 280px; max-height: min(72vh, 420px); overflow-y: auto; }
+  .model-menu .plus-menu-item { padding: 11px 14px; }
+  .model-menu .plus-menu-item span { display: flex; flex-direction: column; gap: 1px; }
+  .model-menu .plus-menu-item small { font-size: 11.5px; color: #888; font-weight: 400; line-height: 1.25; }
+  .model-menu .plus-menu-item.sel { font-weight: 600; }
+  .model-menu .plus-menu-item .tick { width: 18px; height: 18px; flex: none; opacity: 0; transition: opacity .2s ease; }
+  .model-menu .plus-menu-item.sel .tick { opacity: 1; }
+  body.dark .model-menu .plus-menu-item small { color: #9a9aa0; }
+  .model-section {
+    padding: 10px 14px 4px;
+    font-size: 11px; font-weight: 650; letter-spacing: .04em;
+    color: #8e8e93; text-transform: uppercase;
+    pointer-events: none; user-select: none;
+  }
+  body.dark .model-section { color: #7a7a82; }
+  .model-section:first-child { padding-top: 6px; }
+  /* Artı menüsü: kilitli satırlar (Resimler / Dosyalar) */
+  #plusMenu .plus-menu-item .lock { width: 17px; height: 17px; flex: none; opacity: .6; margin-left: 12px; }
+  #plusMenu .plus-menu-item.locked { cursor: not-allowed; }
+  #plusMenu .plus-menu-item.locked > span { opacity: .55; }
+  #plusMenu .plus-menu-item.locked.salla .lock { animation: kilitSalla .35s ease; opacity: 1; }
+  /* Kilitli model (Pro): seçilemez */
+  .model-menu .plus-menu-item .lock { width: 17px; height: 17px; flex: none; opacity: .6; }
+  .model-menu .plus-menu-item.locked { cursor: not-allowed; }
+  .model-menu .plus-menu-item.locked > span { opacity: .55; }
+  @keyframes kilitSalla { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+  .model-menu .plus-menu-item.locked.salla .lock { animation: kilitSalla .35s ease; opacity: 1; }
+
+
+  /* Son yanıtın altındaki küçük uyarı */
+  .ai-disc { margin-top: 10px; font-size: 12px; line-height: 16px; color: #aaaaa6; -webkit-user-select: none; user-select: none; }
+  body.dark .ai-disc { color: #6c6c72; }
+  .ai-actions:not(.show) + .ai-disc { display: none; }
+  .ai-wrap:has(~ .ai-wrap) .ai-disc { display: none; }
+
+  /* Model menüsü: 4 model yüksekliğinde, yukarı-aşağı kaydırılır */
+  .model-menu { max-height: 236px !important; overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .model-menu::-webkit-scrollbar { display: none; }
+  body:not(.perf) .model-menu { touch-action: pan-y !important; }
+  .model-menu .plus-menu-item .mico { width: 26px; height: 26px; flex: none; border-radius: 7px; }
+  .model-menu .plus-menu-item { gap: 12px; }
+  .model-menu .plus-menu-item .mico-img { width: 26px; height: 26px; min-width: 26px; flex: none !important; flex-direction: row !important; gap: 0 !important; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; padding: 4px; font-size: 12px; font-weight: 700; color: #333; overflow: hidden; }
+  .model-menu .plus-menu-item .mico-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  /* Kilit rengi her zaman canlı; basılınca renk değişmez (sadece hafif sallanır) */
+  #plusMenu .plus-menu-item .lock,
+  .model-menu .plus-menu-item .lock,
+  #plusMenu .plus-menu-item.locked.salla .lock,
+  .model-menu .plus-menu-item.locked.salla .lock { opacity: 1 !important; color: #111; }
+  body.dark #plusMenu .plus-menu-item .lock,
+  body.dark .model-menu .plus-menu-item .lock { color: #f2f2f3; }
+
+  /* Model menüsü: tüm satırlar sırayla, yavaşça yüklensin (sadece ilk 4 değil) */
+  html body:not(.zz) .model-menu.show .plus-menu-item { transition-delay: var(--d, .1s) !important; }
+
+  /* ===== KARANLIK TEMA: cam öğeler açık temadaki gri cam ile birebir aynı ===== */
+  html body.dark:not(.perf):not(.zz) :is(.menu, .menu-btn, .down-btn, .msg-popover, .plus-menu, .plus, .plus.model-pill, .msg, .msg-float, .copy-btn, .copy-btn:hover, .copy-btn:active) {
+    background: rgba(255,255,255,.48);
+    border: 1px solid rgba(255,255,255,.75);
+    color: #111;
+    -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  html body.dark:not(.perf):not(.zz) .plus { background: rgba(255,255,255,.4); }
+  html body.dark:not(.perf):not(.zz) .msg.pressing { background: rgba(255,255,255,.55); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .msg-pop-btn, .plus-menu-item, .msg-pop-time) { color: #111; }
+  html body.dark:not(.perf):not(.zz) .msg-pop-time { color: #6b6b70; background: rgba(255,255,255,.25); border-bottom-color: rgba(0,0,0,.07); }
+  html body.dark:not(.perf):not(.zz) :is(.msg-pop-btn, .plus-menu-item, .menu-item):active { background: rgba(0,0,0,.07); }
+  html body.dark:not(.perf):not(.zz) .menu-item.danger { color: #ff3b30; }
+  html body.dark:not(.perf):not(.zz) :is(.menu, .menu-btn, .down-btn, .plus, .plus-menu, .msg-popover, .copy-btn) svg[stroke="#000"] { stroke: #111; }
+  html body.dark:not(.perf):not(.zz) :is(.msg-pop-btn, .plus-menu-item) svg { color: #333; }
+  html body.dark:not(.perf):not(.zz) .model-menu .plus-menu-item small { color: #6b6b70; }
+  html body.dark:not(.perf):not(.zz) .model-section { color: #6b6b70; }
+  html body.dark:not(.perf):not(.zz) :is(#plusMenu, .model-menu) .plus-menu-item .lock { color: #111; }
+  html body.dark:not(.perf):not(.zz) .copy-btn.copied { color: #137333; }
+  /* Üstte belirgin, kalın beyaz cam çizgisi (soru balonu + kopyala + yeniden yanıtla) */
+  html body:not(.perf):not(.zz) :is(.msg, .msg-float, .copy-btn),
+  html body.dark:not(.perf):not(.zz) :is(.msg, .msg-float, .copy-btn) {
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 2px 1.5px rgba(255,255,255,1), inset 0 -1px 1px rgba(0,0,0,.06);
+  }
+
+  /* ===== SAF LIQUID GLASS (iOS 26/27): kırılma + ince cam + speküler kenar ===== */
+  html body:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float, .menu, .msg-popover, .plus-menu, .dlg) {
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.05) 45%, rgba(255,255,255,.12));
+    border: 1px solid rgba(255,255,255,.22);
+    -webkit-backdrop-filter: blur(5px) saturate(1.9) brightness(1.06); backdrop-filter: blur(5px) saturate(1.9) brightness(1.06);
+    box-shadow: 0 10px 32px rgba(0,0,0,.13), 0 0 0 .5px rgba(0,0,0,.07),
+                inset 0 1.5px 1px rgba(255,255,255,.85), inset 0 -1px 1px rgba(255,255,255,.35),
+                inset 0 0 16px rgba(255,255,255,.14);
+  }
+  html body:not(.perf):not(.zz) :is(.menu, .msg-popover, .plus-menu, .dlg) {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.42) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.40), rgba(255,255,255,.22));
+    -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.05); backdrop-filter: blur(12px) saturate(1.9) brightness(1.05);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float) {
+    -webkit-backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08); backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is(.menu, .msg-popover, .plus-menu, .dlg) {
+    -webkit-backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06); backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06);
+  }
+  /* Speküler kenar: üst-sol ve alt-sağda parlayan, ortada kaybolan cam kenarı */
+  html body:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float, .menu, .msg-popover, .plus-menu, .dlg)::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.3px;
+    pointer-events: none; z-index: 3;
+    background: linear-gradient(140deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.18) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.16) 74%, rgba(255,255,255,.85) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
+  }
+  html body:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.42), rgba(255,255,255,.2)); }
+  html body:not(.perf):not(.zz) .msg-float::after { position: sticky; display: block; }
+
+  /* Karanlık tema: koyu, saydam cam + açık yazı (artık açık temaya zorlanmıyor) */
+  html body.dark:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float, .menu, .msg-popover, .plus-menu, .dlg) {
+    color: #f2f2f3;
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%, rgba(255,255,255,.06));
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 10px 32px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10),
+                inset 0 1.5px 1px rgba(255,255,255,.45), inset 0 -1px 1px rgba(255,255,255,.12),
+                inset 0 0 16px rgba(255,255,255,.05);
+  }
+  html body.dark:not(.perf):not(.zz) :is(.menu, .msg-popover, .plus-menu, .dlg) {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.18) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(40,40,46,.46), rgba(24,24,28,.40));
+  }
+  html body.dark:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.1)); }
+  html body.dark:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float, .menu, .msg-popover, .plus-menu, .dlg)::after {
+    background: linear-gradient(140deg, rgba(255,255,255,.7) 0%, rgba(255,255,255,.1) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.1) 74%, rgba(255,255,255,.55) 100%);
+  }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .msg-pop-btn, .plus-menu-item, .ctx-item, .msg-pop-time, .dlg-btn) { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .msg-pop-time { color: #a8a8ae; background: rgba(255,255,255,.06); border-bottom-color: rgba(255,255,255,.1); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .plus-menu-item, .msg-pop-btn, .ctx-item):active { background: rgba(255,255,255,.14); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item.danger, .ctx-item.danger) { color: #ff6b61; }
+  html body.dark:not(.perf):not(.zz) :is(.capsule, .menu-btn, .down-btn, .plus, .plus.model-pill, .msg, .copy-btn, .msg-float, .menu, .msg-popover, .plus-menu, .dlg) svg[stroke="#000"] { stroke: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) :is(.msg-pop-btn, .plus-menu-item) svg { color: #e6e6ea; }
+  html body.dark:not(.perf):not(.zz) .model-menu .plus-menu-item small, html body.dark:not(.perf):not(.zz) .model-section { color: #9a9aa0; }
+  html body.dark:not(.perf):not(.zz) :is(#plusMenu, .model-menu) .plus-menu-item .lock { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .copy-btn.copied { color: #5bd68a; }
+  html body.dark:not(.perf):not(.zz) .back svg { stroke: #f2f2f3; }
+
+  /* Soru balonu menüsü: kapanırken balon yerine yumuşakça oturur */
+  @keyframes msgDrop { from { scale: 1.045; } to { scale: 1; } }
+  .msg-float.out { animation: msgDrop .3s cubic-bezier(.4,0,.2,1) forwards !important; }
+
+/* ===== iOS 26/27 SAF CAM v2: iç beyaz yansıma/neon yok, kenar çizgisi çapraz (sol-üst + sağ-alt) ===== */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(255,255,255,.26) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(255,255,255,.34) !important;
+}
+html.lg-refract body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(44,44,50,.42) !important;
+  border: 1px solid rgba(255,255,255,.06) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.06) !important;
+  color: #f2f2f3 !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(30,30,35,.55) !important;
+}
+html body.dark:not(.perf):not(.zz) .msg.pressing, html body:not(.perf):not(.zz) .msg.pressing { background: rgba(255,255,255,.18) !important; }
+/* Çapraz kenar çizgisi */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.35) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.35) 86%, rgba(255,255,255,.95) 100%) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,.22) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.22) 86%, rgba(255,255,255,.65) 100%) !important;
+}
+/* Model menüsü: kenar çizgisi içerikle birlikte kaymasın (çerçeve sabit, iç kısım kayar) */
+.model-menu { overflow: hidden !important; max-height: none !important; }
+.model-menu .model-scroll { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-y !important; border-radius: inherit; }
+.model-menu .model-scroll::-webkit-scrollbar { display: none; }
+
+
+/* ===== Menü / model seçimi / yeniden adlandır açılırken ekrana HİÇBİR efekt yok (blur da karartma da) ===== */
+html body .menu-backdrop, html body .menu-backdrop.show,
+html body.dark .menu-backdrop, html body.perf .menu-backdrop,
+html body .plus-backdrop.nblur, html body .plus-backdrop.nblur.show,
+html body.dark .plus-backdrop.nblur, html body.perf .plus-backdrop.nblur {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+
+/* ===== Yeniden adlandır: arkaya tüm sayfayı kaplayan blur (artı menüsüyle aynı) =====
+   Blur, overlay'in kendisinde değil ::before katmanında; böylece içindeki cam pencere kendi blur'unu kaybetmez. */
+html body .rn-overlay, html body .rn-overlay.open, html body.dark .rn-overlay.open, html body.perf .rn-overlay.open {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body .rn-overlay::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: rgba(0,0,0,0);
+  -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
+  transition: background .32s ease, -webkit-backdrop-filter .32s ease, backdrop-filter .32s ease;
+}
+html body:not(.perf) .rn-overlay.open::before { background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+html body.dark:not(.perf) .rn-overlay.open::before { background: rgba(0,0,0,.55); }
+html body.perf .rn-overlay.open::before { background: rgba(0,0,0,.30); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== iOS 26/27 liquid glass parmak parıltısı: eleman sınırında kırpılır, dışarı taşmaz ===== */
+body:not(.perf) :is(.menu,.menu-btn,.down-btn,.msg-popover,.plus-menu,.plus,.send,.msg:not(.msg-float),.copy-btn,.back,.new-btn,.ctx-menu,.dlg-btn)::before {
+  content:""; display:block !important; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1;
+  opacity:0; transition:opacity .28s ease;
+  background: radial-gradient(circle var(--gr,90px) at var(--gx,50%) var(--gy,50%),
+      rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,.18) 62%, rgba(255,255,255,0) 100%),
+    rgba(0,0,0,.085);
+}
+body.dark:not(.perf) :is(.menu,.menu-btn,.down-btn,.msg-popover,.plus-menu,.plus,.send,.msg:not(.msg-float),.copy-btn,.back,.new-btn,.ctx-menu,.dlg-btn)::before {
+  background: radial-gradient(circle var(--gr,90px) at var(--gx,50%) var(--gy,50%),
+      rgba(255,255,255,.55) 0%, rgba(255,255,255,.28) 32%, rgba(255,255,255,.08) 64%, rgba(255,255,255,0) 100%);
+}
+body:not(.perf) .glow-on::before { opacity:1 !important; transition:opacity .12s ease; }
+
+/* Model menüsü açılınca alttaki gerçek kapsül gizlenir: üst üste binen iki cam rengi değiştirmesin */
+#modelPill.open { opacity: 0 !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="lgRefract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' preserveAspectRatio='none'><defs><linearGradient id='l' x1='0' x2='.16' y1='0' y2='0'><stop offset='0' stop-color='rgb(255,128,128)'/><stop offset='1' stop-color='rgb(255,128,128)' stop-opacity='0'/></linearGradient><linearGradient id='r' x1='.84' x2='1' y1='0' y2='0'><stop offset='0' stop-color='rgb(0,128,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(0,128,128)'/></linearGradient><linearGradient id='t' x1='0' x2='0' y1='0' y2='.22'><stop offset='0' stop-color='rgb(128,255,128)'/><stop offset='1' stop-color='rgb(128,255,128)' stop-opacity='0'/></linearGradient><linearGradient id='b' x1='0' x2='0' y1='.78' y2='1'><stop offset='0' stop-color='rgb(128,0,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(128,0,128)'/></linearGradient></defs><rect width='100' height='100' fill='rgb(128,128,128)'/><rect width='100' height='100' fill='url(%23l)'/><rect width='100' height='100' fill='url(%23r)'/><rect width='100' height='100' fill='url(%23t)'/><rect width='100' height='100' fill='url(%23b)'/></svg>" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script>(function(){try{var ua=navigator.userAgent;if(window.CSS&&CSS.supports&&window.chrome&&!/iPhone|iPad|iPod|Firefox/.test(ua)){document.documentElement.classList.add('lg-refract');}}catch(e){}})();</script>
+
+
+
+<div class="menu-backdrop" id="menuBackdrop"></div>
+<button class="menu-btn new-chat-btn" id="newChatBtn" type="button" aria-label="Yeni sohbet">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.4-9.4z"/></svg>
+</button>
+<div class="top">
+  <button class="menu-btn" id="menuBtn" type="button" aria-label="Menü">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+  </button>
+  <div class="menu" id="menu">
+    <button class="menu-item" id="chatsBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path d="M13 8H7"/>
+        <path d="M17 12H7"/>
+      </svg>
+      Sohbetler
+    </button>
+    <button class="menu-item" id="settingsBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      Ayarlar
+    </button>
+    <button class="menu-item" id="renameBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Yeniden adlandır
+    </button>
+    <button class="menu-item" id="pinBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6"/><path d="M10 4v6l-3 3h10l-3-3V4"/><path d="M12 13v7"/></svg>
+      <span id="pinBtnLabel">Sabitle</span>
+    </button>
+    <button class="menu-item danger" id="deleteBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+      Sil
+    </button>
+  </div>
+</div>
+
+<div class="glass-edge glass-top"><i></i><i></i><i></i><i></i></div>
+<div class="glass-edge glass-bottom"><i></i><i></i><i></i><i></i></div>
+
+<main id="chat"></main>
+
+<!-- Kullanıcı sorusuna basılı tutunca açılan dikdörtgen menü -->
+<div class="msg-backdrop" id="msgBackdrop"></div>
+<div class="msg-popover" id="msgPopover" role="dialog" aria-label="Mesaj seçenekleri">
+  <div class="msg-pop-time" id="msgPopTime"></div>
+  <button class="msg-pop-btn" id="msgPopCopy" type="button">
+    <span>Kopyala</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+    </svg>
+  </button>
+</div>
+
+<!-- Artı (dosya) menüsü — blur arka plan, artı + menü üstte kalır -->
+<div class="plus-backdrop" id="plusBackdrop"></div>
+<div class="plus-menu" id="plusMenu" role="dialog" aria-label="Ekle menüsü">
+  <button class="plus-menu-item locked" id="imageSelectBtn" type="button" aria-disabled="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
+    </svg>
+    <span>Resimler</span>
+    <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Kilitli"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+  </button>
+  <button class="plus-menu-item locked" id="fileSelectBtn" type="button" aria-disabled="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+    </svg>
+    <span>Dosyalar</span>
+    <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Kilitli"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+  </button>
+</div>
+<button class="plus plus-float" id="plusFloat" type="button" aria-label="Kapat">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+<!-- Model menüsü -->
+<div class="plus-menu model-menu" id="modelMenu" role="dialog" aria-label="Model seç">
+  <div class="model-scroll" id="modelScroll">
+  <div class="model-section">Lui Modelleri</div>
+  <button class="plus-menu-item" data-model="lite" type="button">
+    <span>Lui 1.1 Lite<small>Vikipedi'den kısa özet · 3 cümle</small></span>
+    <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  </button>
+  <button class="plus-menu-item locked" data-model="pro" type="button" aria-disabled="true">
+    <span>Lui 1.1 Pro<small>Vikipedi'den ayrıntılı özet · 10 cümle</small></span>
+    <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Kilitli"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+  </button>
+  <div class="model-section">Harici Modeller</div>
+  </div>
+</div>
+<button class="plus plus-float model-pill" id="modelFloat" type="button" aria-label="Kapat"></button>
+<input type="file" id="fileInput" style="display:none" multiple>
+<input type="file" id="imageInput" style="display:none" multiple accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.heic,.heif,.avif,.tif,.tiff,.ico,.jfif">
+
+<div class="composer" id="composer">
+  <button class="down-btn" id="downBtn" type="button" aria-label="En alta git">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <div class="capsule">
+    <textarea id="input" rows="1" placeholder="Bir şey yaz..."></textarea>
+    <div class="row">
+    <div class="row-left">
+      <button class="plus" id="plus" type="button" aria-label="Ekle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="plus model-pill" id="modelPill" type="button" aria-label="Model seç">
+        <span id="modelPillLabel">Lui 1.1 Lite</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <button class="send" id="send" type="button" aria-label="Gönder" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+    </div>
+  </div>
+</div>
+
+<div class="rn-overlay" id="rnOverlay">
+  <div class="dlg" id="rnDlg" role="dialog" aria-label="Yeniden adlandır">
+    <div class="dlg-title">Yeniden adlandır</div>
+    <input id="rnInput" maxlength="48" placeholder="Sohbet adı" autocomplete="off">
+    <div class="dlg-row">
+      <button class="dlg-btn" id="rnCancel" type="button">İptal</button>
+      <button class="dlg-btn ok" id="rnOk" type="button">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const menuBtn = document.getElementById('menuBtn');
+  const menu = document.getElementById('menu');
+  const input = document.getElementById('input');
+  const send = document.getElementById('send');
+  const chat = document.getElementById('chat');
+  const composer = document.getElementById('composer');
+  const downBtn = document.getElementById('downBtn');
+  const plus = document.getElementById('plus');
+  const plusBackdrop = document.getElementById('plusBackdrop');
+  const plusMenu = document.getElementById('plusMenu');
+  const fileSelectBtn = document.getElementById('fileSelectBtn');
+  const fileInput = document.getElementById('fileInput');
+  const plusFloat = document.getElementById('plusFloat');
+
+  const msgBackdrop = document.getElementById('msgBackdrop');
+  const msgPopover = document.getElementById('msgPopover');
+  const msgPopTime = document.getElementById('msgPopTime');
+  const msgPopCopy = document.getElementById('msgPopCopy');
+  let aktifSoruMetni = '';
+  let aktifMsgEl = null;
+  let aktifMsgClone = null;
+
+  const SEND_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+  const STOP_ICON = `<span class="stop-square"></span>`;
+  const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+  const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+  /* ---- Sohbet depolama (sohbetler.html ile senkron) ---- */
+  const CHATS_KEY = 'qds_chats';
+  const ACTIVE_KEY = 'qds_active_chat';
+  let currentChatId = null;
+
+  function loadChats() {
+    try { return JSON.parse(localStorage.getItem(CHATS_KEY) || '[]'); }
+    catch (_) { return []; }
+  }
+  function saveChats(chats) {
+    try { localStorage.setItem(CHATS_KEY, JSON.stringify(chats)); } catch (_) {}
+  }
+  function uid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function getCurrentChat() {
+    const chats = loadChats();
+    return chats.find(c => c.id === currentChatId) || null;
+  }
+
+  function ensureChat() {
+    let chats = loadChats();
+    let id = null;
+    try { id = localStorage.getItem(ACTIVE_KEY); } catch (_) {}
+    let chat = id ? chats.find(c => c.id === id) : null;
+    if (!chat) {
+      // Her açılışta yeni sohbet (aktif yoksa veya geçersizse)
+      const now = Date.now();
+      chat = { id: uid(), title: 'Yeni sohbet', messages: [], updated: now, created: now, pinned: false };
+      chats.push(chat);
+      saveChats(chats);
+      try { localStorage.setItem(ACTIVE_KEY, chat.id); } catch (_) {}
+    }
+    currentChatId = chat.id;
+    return chat;
+  }
+
+  function saveCurrentMessages() {
+    if (!currentChatId) return;
+    const chats = loadChats();
+    const c = chats.find(x => x.id === currentChatId);
+    if (!c) return;
+    // DOM'dan mesajları topla
+    const msgs = [];
+    document.getElementById('chat').querySelectorAll('.msg, .ai-wrap').forEach(el => {
+      if (el.classList.contains('msg')) {
+        msgs.push({ role: 'user', text: el.dataset.rawText || el.textContent, time: el.dataset.time || '', ts: Number(el.dataset.ts) || 0 });
+      } else if (el.classList.contains('ai-wrap')) {
+        const a = el.querySelector('.ai');
+        if (a) msgs.push({ role: 'ai', text: a.textContent, ok: !a.classList.contains('err'), model: el.dataset.model || '' });
+      }
+    });
+    const imza = arr => JSON.stringify((arr || []).map(m => [m.role, m.text, m.ok !== false]));
+    const degisti = imza(c.messages) !== imza(msgs);
+    if (!degisti) return; // mesaj eklenmediyse sohbet olduğu yerde kalır
+    c.messages = msgs;
+    c.updated = Date.now();
+    // Başlık yoksa veya "Yeni sohbet" ise ilk kullanıcı mesajından al
+    if ((!c.title || c.title === 'Yeni sohbet') && msgs.length) {
+      const firstUser = msgs.find(m => m.role === 'user');
+      if (firstUser) {
+        let t = firstUser.text.trim();
+        if (t.length > 36) t = t.slice(0, 33) + '…';
+        c.title = t || 'Yeni sohbet';
+      }
+    }
+    saveChats(chats);
+  }
+
+  function restoreMessages(c) {
+    if (!c || !c.messages || !c.messages.length) return;
+    const main = document.getElementById('chat');
+    c.messages.forEach(m => {
+      if (m.role === 'user') {
+        const el = document.createElement('div');
+        el.className = 'msg';
+        el.textContent = m.text;
+        el.dataset.rawText = m.text;
+        el.dataset.time = m.time || tarihSaatFormatla(new Date());
+        if (m.ts) el.dataset.ts = m.ts;
+        uzunBasmaBagla(el);
+        main.appendChild(el);
+      } else {
+        const k = yanitKapsulu(m.ok !== false, m.model);
+        k.a.textContent = m.text;
+        k.actions.classList.add('show');
+        main.appendChild(k.wrap);
+      }
+    });
+    const sonlar = main.querySelectorAll('.ai-wrap');
+    sonlar.forEach((w, i) => { if (i !== sonlar.length - 1) { const b = w.querySelector('.regen-btn'); if (b) b.remove(); } });
+    enAlta(false);
+  }
+
+  async function metinKopyala(metin) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(metin);
+        return true;
+      }
+    } catch (_) {}
+    const t = document.createElement('textarea');
+    t.value = metin;
+    t.setAttribute('readonly', '');
+    t.setAttribute('inputmode', 'none');
+    t.setAttribute('tabindex', '-1');
+    t.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0;width:1px;height:1px;font-size:16px;pointer-events:none;';
+    document.body.appendChild(t);
+    let ok = false;
+    try {
+      const aktifEl = document.activeElement;
+      const klavyeAcikti = aktifEl && (aktifEl.tagName === 'TEXTAREA' || aktifEl.tagName === 'INPUT');
+      t.focus({ preventScroll: true });
+      t.setSelectionRange(0, t.value.length);
+      ok = document.execCommand('copy');
+      t.blur();
+      // Klavye zaten açıksa açık kalsın; kapalıysa asla açılmasın
+      if (klavyeAcikti && aktifEl !== t && typeof aktifEl.focus === 'function') aktifEl.focus({ preventScroll: true });
+      else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    } catch (_) {}
+    document.body.removeChild(t);
+    return ok;
+  }
+
+  function tarihSaatFormatla(d) {
+    const gunler = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+    const aylar = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    const gun = d.getDate();
+    const ay = aylar[d.getMonth()];
+    const yil = d.getFullYear();
+    const gunAdi = gunler[d.getDay()];
+    const saat = String(d.getHours()).padStart(2, '0');
+    const dakika = String(d.getMinutes()).padStart(2, '0');
+    return `${gun} ${ay} ${yil} ${gunAdi} • ${saat}:${dakika}`;
+  }
+
+  function soruMenusuAc(msgEl) {
+    msgEl.classList.remove('pressing');
+    msgEl.style.translate = '';
+    msgEl.style.scale = '';
+    msgEl.style.transition = 'none';
+    void msgEl.offsetWidth;
+    const rect = msgEl.getBoundingClientRect();
+    aktifSoruMetni = msgEl.dataset.rawText || msgEl.textContent;
+    msgPopTime.textContent = msgEl.dataset.time || tarihSaatFormatla(new Date());
+
+    // Mesajın net kopyasını blur'un üstüne, tam aynı yere koy
+    soruKloniniKaldir();
+    const clone = msgEl.cloneNode(true);
+    clone.classList.remove('pressing', 'glow-on');
+    clone.style.removeProperty('--gx');
+    clone.style.removeProperty('--gy');
+    clone.style.removeProperty('--gr');
+    clone.style.translate = '';
+    clone.style.scale = '';
+    clone.classList.add('msg-float');
+    clone.style.left = rect.left + 'px';
+    clone.style.top = rect.top + 'px';
+    clone.style.width = (rect.width + 1) + 'px';
+    clone.style.left = (rect.left - 1) + 'px';
+    clone.style.maxHeight = (window.innerHeight - 140) + 'px';
+    document.body.appendChild(clone);
+    aktifMsgEl = msgEl;
+    aktifMsgClone = clone;
+    msgEl.style.visibility = 'hidden';
+
+    msgBackdrop.classList.add('show');
+    msgPopover.style.transition = '';
+    msgPopover.style.translate = '';
+    msgPopover.style.scale = '';
+    msgPopover.classList.remove('glow-on');
+    void msgPopover.offsetWidth;
+    msgPopover.classList.add('show');
+
+    const cr = clone.getBoundingClientRect();
+    const popW = msgPopover.offsetWidth || 220;
+    const popH = msgPopover.offsetHeight || 86;
+    const pad = 12;
+
+    let left = cr.right - popW;
+    if (left < pad) left = pad;
+    if (left + popW > window.innerWidth - pad) left = window.innerWidth - popW - pad;
+
+    let top = cr.bottom + 12;
+    if (top + popH > window.innerHeight - pad) {
+      top = Math.max(pad, cr.top - popH - 12);
+    }
+
+    msgPopover.style.transformOrigin = (top >= cr.bottom ? 'top' : 'bottom') + ' right';
+    msgPopover.style.left = left + 'px';
+    msgPopover.style.top = top + 'px';
+  }
+
+  function soruKloniniKaldir() {
+    if (aktifMsgClone) { aktifMsgClone.remove(); aktifMsgClone = null; }
+    if (aktifMsgEl) { aktifMsgEl.style.visibility = ''; aktifMsgEl.style.transition = ''; aktifMsgEl = null; }
+  }
+
+  function soruMenusuKapat() {
+    msgBackdrop.classList.remove('show');
+    // inline transition/translate/scale kapanış animasyonunu ezmesin
+    msgPopover.style.transition = '';
+    msgPopover.style.translate = '';
+    msgPopover.style.scale = '';
+    msgPopover.classList.remove('glow-on');
+    msgPopCopy.classList.remove('surukle');
+    msgPopover.classList.remove('show');
+    const c = aktifMsgClone, el = aktifMsgEl;
+    aktifMsgClone = null; aktifMsgEl = null;
+    if (c) c.classList.add('out');
+    setTimeout(() => {
+      if (c) c.remove();
+      if (el) { el.style.visibility = ''; el.style.transition = ''; }
+    }, 300);
+  }
+
+  let kapatmaEngeli = 0; // parmak kaldırıldıktan hemen sonra gelen hayalet tık menüyü kapatmasın
+  msgBackdrop.addEventListener('click', () => { if (performance.now() < kapatmaEngeli) return; soruMenusuKapat(); });
+  msgBackdrop.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (performance.now() < kapatmaEngeli) return;
+    soruMenusuKapat();
+  }, { passive: false });
+
+  msgPopCopy.addEventListener('click', async () => {
+    await metinKopyala(aktifSoruMetni);
+    soruMenusuKapat();
+  });
+
+  function uzunBasmaBagla(msgEl) {
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+    let acildi = false;      // bu dokunuşla menü açıldı mı (parmak hâlâ basılı)
+    let sx = 0, sy = 0;      // popover cam efekti için hedef
+
+    const iptal = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      msgEl.classList.remove('pressing');
+    };
+
+    const popBirak = () => {
+      msgPopover.classList.remove('glow-on');
+      msgPopCopy.classList.remove('surukle');
+      msgPopover.style.transition = 'translate .45s cubic-bezier(.22,1.5,.36,1), scale .45s cubic-bezier(.22,1.5,.36,1)';
+      msgPopover.style.translate = '';
+      msgPopover.style.scale = '';
+    };
+
+    const popTakip = (x, y) => {
+      const r = msgPopover.getBoundingClientRect();
+      const lim = (v, a, c) => Math.max(a, Math.min(c, v));
+      // Işık parmağı izler, kenarda durur
+      msgPopover.style.setProperty('--gr', '110px');
+      msgPopover.style.setProperty('--gx', lim(x - r.left, 0, r.width) + 'px');
+      msgPopover.style.setProperty('--gy', lim(y - r.top, 0, r.height) + 'px');
+      msgPopover.classList.add('glow-on');
+      // Lastik gibi parmağa doğru esner
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const ox = x - cx, oy = y - cy;
+      const tx = Math.sign(ox) * 10 * (1 - Math.exp(-Math.abs(ox) / r.width));
+      const ty = Math.sign(oy) * 10 * (1 - Math.exp(-Math.abs(oy) / r.height));
+      msgPopover.style.transition = 'translate .12s ease-out, scale .12s ease-out';
+      msgPopover.style.translate = tx.toFixed(1) + 'px ' + ty.toFixed(1) + 'px';
+      msgPopover.style.scale = (1.03 + 0.05 * Math.min(Math.abs(ox) / r.width, 1)).toFixed(3) + ' ' + (1.03 + 0.05 * Math.min(Math.abs(oy) / r.height, 1)).toFixed(3);
+      const c = msgPopCopy.getBoundingClientRect();
+      const ustunde = x >= c.left && x <= c.right && y >= c.top && y <= c.bottom;
+      msgPopCopy.classList.toggle('surukle', ustunde);
+      return ustunde;
+    };
+
+    msgEl.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      acildi = false;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      msgEl.classList.add('pressing');
+      timer = setTimeout(() => {
+        timer = null;
+        msgEl.classList.remove('pressing');
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (_) {}
+        }
+        acildi = true;
+        soruMenusuAc(msgEl);
+      }, 420);
+    }, { passive: true });
+
+    msgEl.addEventListener('touchmove', e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (acildi) {
+        // Menü açık: kaydırma/iptal olmasın, parmak menüyü takip etsin
+        if (e.cancelable) e.preventDefault();
+        popTakip(t.clientX, t.clientY);
+        return;
+      }
+      if (!timer) return;
+      const dx = Math.abs(t.clientX - startX);
+      const dy = Math.abs(t.clientY - startY);
+      if (dx > 10 || dy > 10) iptal();
+    }, { passive: false });
+
+    msgEl.addEventListener('touchend', e => {
+      iptal();
+      if (!acildi) return;
+      acildi = false;
+      kapatmaEngeli = performance.now() + 600;   // parmağı kaldırınca menü kapanmasın
+      const t = e.changedTouches[0];
+      const c = msgPopCopy.getBoundingClientRect();
+      const kopyaUstunde = t && t.clientX >= c.left && t.clientX <= c.right && t.clientY >= c.top && t.clientY <= c.bottom;
+      popBirak();
+      if (kopyaUstunde) { metinKopyala(aktifSoruMetni).then(soruMenusuKapat); }
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    msgEl.addEventListener('touchcancel', () => {
+      iptal();
+      if (acildi) { acildi = false; kapatmaEngeli = performance.now() + 600; popBirak(); }
+    }, { passive: true });
+
+    msgEl.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (msgPopover.classList.contains('show')) return; // zaten açık: yeniden açıp kapatma
+      acildi = true;
+      soruMenusuAc(msgEl);
+    });
+  }
+
+  document.getElementById('chatsBtn').addEventListener('click', () => {
+    saveCurrentMessages();
+    location.href = 'sohbetler.html';
+  });
+  document.getElementById('chatsBtn').addEventListener('contextmenu', e => e.preventDefault());
+
+  /* ---- Performans modu (açıksa tüm blur / liquid glass efektleri kapalı) ---- */
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    saveCurrentMessages();
+    location.href = 'ayarlar.html';
+  });
+  document.getElementById('settingsBtn').addEventListener('contextmenu', e => e.preventDefault());
+
+  /* Karanlık mod / Performans modu ayarlar.html'den yönetilir; burada sadece uygulanır */
+  const temaMeta = document.querySelector('meta[name="theme-color"]');
+  function karanlikUygula(acik) {
+    document.documentElement.classList.toggle('dark', acik);
+    document.body.classList.toggle('dark', acik);
+    if (temaMeta) temaMeta.setAttribute('content', acik ? '#121214' : '#f9f9f7');
+  }
+  function performansUygula(acik) {
+    document.body.classList.toggle('perf', acik);
+  }
+  function ayarlariUygula() {
+    let d = false, pf = false;
+    try { d = localStorage.getItem('qds_dark') === '1'; } catch (_) {}
+    try { pf = localStorage.getItem('qds_perf') === '1'; } catch (_) {}
+    karanlikUygula(d);
+    performansUygula(pf);
+  }
+  ayarlariUygula();
+  window.addEventListener('pageshow', ayarlariUygula);
+
+  /* ---- Menü butonu (daha güvenilir) ---- */
+  let menuAcik = false;
+  const menuBackdrop = document.getElementById('menuBackdrop');
+
+  function menuKapat() {
+    menuAcik = false;
+    menuBackdrop.classList.remove('show');
+    menu.classList.remove('show');
+    menuBtn.classList.remove('open');
+  }
+
+  function menuAcKapat() {
+    menuAcik = !menuAcik;
+    menuBackdrop.classList.toggle('show', menuAcik);
+    menu.classList.toggle('show', menuAcik);
+    menuBtn.classList.toggle('open', menuAcik);
+  }
+
+  menuBtn.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  menuBtn.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    menuAcKapat();
+  });
+
+  let menuTouchMoved = false;
+  menuBtn.addEventListener('touchstart', () => { menuTouchMoved = false; }, { passive: true });
+  menuBtn.addEventListener('touchmove', () => { menuTouchMoved = true; }, { passive: true });
+  menuBtn.addEventListener('touchend', e => {
+    if (menuTouchMoved) return;
+    e.preventDefault();
+    e.stopPropagation();
+    menuAcKapat();
+  }, { passive: false });
+
+  document.addEventListener('click', e => {
+    if (!menu.contains(e.target) && !menuBtn.contains(e.target)) {
+      menuKapat();
+    }
+  });
+  document.addEventListener('touchstart', e => {
+    if (menuAcik && !menu.contains(e.target) && !menuBtn.contains(e.target)) {
+      menuKapat();
+    }
+  }, { passive: true });
+
+  /* ---- Yeni sohbet / yeniden adlandır / sabitle / sil (mevcut sohbet için) ---- */
+  const pinBtnLabel = document.getElementById('pinBtnLabel');
+  function menuEtiketleriGuncelle() {
+    const c = getCurrentChat();
+    pinBtnLabel.textContent = (c && c.pinned) ? 'Sabitten çıkar' : 'Sabitle';
+  }
+  menuBtn.addEventListener('click', menuEtiketleriGuncelle, true);
+  menuBtn.addEventListener('touchend', menuEtiketleriGuncelle, true);
+
+  function yeniSohbetAc() {
+    saveCurrentMessages();
+    const cur = getCurrentChat();
+    if (cur && (!cur.messages || !cur.messages.length)) { menuKapat(); return; } // zaten boş sohbet
+    const now = Date.now();
+    const chats = loadChats();
+    const chat = { id: uid(), title: 'Yeni sohbet', messages: [], updated: now, created: now, pinned: false };
+    chats.push(chat); saveChats(chats);
+    try { localStorage.setItem(ACTIVE_KEY, chat.id); } catch (_) {}
+    location.reload();
+  }
+  document.getElementById('newChatBtn').addEventListener('click', e => { e.preventDefault(); yeniSohbetAc(); });
+  document.getElementById('newChatBtn').addEventListener('contextmenu', e => e.preventDefault());
+
+  document.getElementById('pinBtn').addEventListener('click', () => {
+    saveCurrentMessages();
+    const chats = loadChats();
+    const c = chats.find(x => x.id === currentChatId);
+    if (c) { c.pinned = !c.pinned; saveChats(chats); }
+    menuKapat();
+  });
+  document.getElementById('deleteBtn').addEventListener('click', () => {
+    saveChats(loadChats().filter(x => x.id !== currentChatId));
+    try { localStorage.removeItem(ACTIVE_KEY); } catch (_) {}
+    location.reload();
+  });
+
+  const rnOverlay = document.getElementById('rnOverlay');
+  const rnDlg = document.getElementById('rnDlg');
+  const rnInput = document.getElementById('rnInput');
+  function rnKapat() {
+    rnOverlay.classList.remove('open');
+    rnDlg.classList.remove('show');
+    try { rnInput.blur(); } catch (_) {}
+  }
+  function rnKaydet() {
+    const name = rnInput.value.trim();
+    if (!name) return;
+    const chats = loadChats();
+    const c = chats.find(x => x.id === currentChatId);
+    if (c) { c.title = name; saveChats(chats); }
+    rnKapat();
+  }
+  document.getElementById('renameBtn').addEventListener('click', () => {
+    const c = getCurrentChat();
+    rnInput.value = (c && c.title && c.title !== 'Yeni sohbet') ? c.title : (c ? c.title || '' : '');
+    menuKapat();
+    rnOverlay.classList.add('open');
+    rnDlg.classList.add('show');
+    setTimeout(() => { try { rnInput.focus(); rnInput.select(); } catch (_) {} }, 260);
+  });
+  document.getElementById('rnOk').addEventListener('click', rnKaydet);
+  document.getElementById('rnCancel').addEventListener('click', rnKapat);
+  rnInput.addEventListener('keydown', e => { if (e.key === 'Enter') rnKaydet(); });
+  rnOverlay.addEventListener('pointerdown', e => { if (e.target === rnOverlay) rnKapat(); });
+
+  /* ---- Artı menüsü + model menüsü ---- */
+  const modelPill = document.getElementById('modelPill');
+  const modelPillLabel = document.getElementById('modelPillLabel');
+  const modelMenu = document.getElementById('modelMenu');
+  const modelFloat = document.getElementById('modelFloat');
+
+  function plusMenusuKapat() {
+    plusBackdrop.classList.remove('show');
+    plusMenu.classList.remove('show');
+    plusFloat.classList.remove('show');
+    modelMenu.classList.remove('show');
+    modelFloat.classList.remove('show');
+    modelPill.classList.remove('open');
+  }
+
+  // Menüyü kendi GERÇEK yüksekliğine göre hedefin üstüne (sığmazsa altına) yerleştir
+  function menuKonumla(menuEl, hedef, floatEl) {
+    // Basma esnemesi (scale/translate) ölçümü bozmasın: dönüşümsüz gerçek konum/boyut
+    const rr = hedef.getBoundingClientRect();
+    const tr = (hedef.style.translate || '').split(' ').map(parseFloat);
+    const tcx = rr.left + rr.width / 2 - (tr[0] || 0), tcy = rr.top + rr.height / 2 - (tr[1] || 0);
+    const bw = hedef.offsetWidth || rr.width, bh = hedef.offsetHeight || rr.height;
+    const rect = { left: tcx - bw / 2, top: tcy - bh / 2, width: bw, height: bh, right: tcx + bw / 2, bottom: tcy + bh / 2 };
+    const menuW = menuEl.offsetWidth || 170;
+    const menuH = menuEl.offsetHeight || 48;
+    const gap = 10, pad = 12;
+
+    let left = rect.left;
+    if (left + menuW > window.innerWidth - pad) left = window.innerWidth - menuW - pad;
+    if (left < pad) left = pad;
+
+    let top = rect.top - menuH - gap;
+    let alta = false;
+    if (top < pad) { top = rect.bottom + gap; alta = true; }
+
+    menuEl.style.left = left + 'px';
+    menuEl.style.top = top + 'px';
+    menuEl.style.transformOrigin = (alta ? 'top' : 'bottom') + ' left';
+
+    floatEl.style.left = rect.left + 'px';
+    floatEl.style.top = rect.top + 'px';
+    floatEl.style.width = rect.width + 'px';
+    floatEl.style.height = rect.height + 'px';
+  }
+
+  function plusMenusuAc() {
+    plusMenusuKapat();
+    menuKonumla(plusMenu, plus, plusFloat);
+    plusFloat.classList.add('show');
+    plusBackdrop.classList.remove('nblur');
+    plusBackdrop.classList.add('show');
+    plusMenu.classList.add('show');
+  }
+
+  function modelMenusuAc() {
+    plusMenusuKapat();
+    modelFloat.innerHTML = modelPill.innerHTML;
+    menuKonumla(modelMenu, modelPill, modelFloat);
+    modelPill.classList.add('open');
+    modelFloat.classList.add('open', 'show');
+    plusBackdrop.classList.add('nblur');
+    plusBackdrop.classList.add('show');
+    modelMenu.classList.add('show');
+  }
+
+  // Klavye açılıp kapanınca / ekran boyutu değişince açık menüyü yeniden konumla
+  function plusAcikysaKonumla() {
+    if (plusMenu.classList.contains('show')) menuKonumla(plusMenu, plus, plusFloat);
+    if (modelMenu.classList.contains('show')) menuKonumla(modelMenu, modelPill, modelFloat);
+  }
+  window.addEventListener('resize', plusAcikysaKonumla);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', plusAcikysaKonumla);
+  }
+
+  // Artıya / kapsüle / menüye dokununca textarea odağını kaybetme → klavye açıksa açık kalsın
+  [plus, plusFloat, plusMenu, modelPill, modelFloat, modelMenu].forEach(el => {
+    el.addEventListener('mousedown', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') e.preventDefault();
+    }, { passive: false });
+  });
+
+  /* ---- Model seçimi (kalıcı) + anlık model değiştirme ---- */
+  const MODEL_KEY = 'lui_model';
+  const MODELLER = {
+    lite: { ad: 'Lui 1.1 Lite', dosya: 'lite.js' },
+    pro:  { ad: 'Lui 1.1 Pro',  dosya: 'pro.js', kilitli: true },
+    auto: { ad: 'Otomatik', dosya: 'haricimodeller.js', harf:'A', renk:'#10b981', aciklama: 'İlk yanıt veren modelin cevabı · en kesin yanıt' },
+    pollinations: { ad: 'Pollinations', dosya: 'haricimodeller.js', ikon:'https://unpkg.com/@lobehub/icons-static-svg@latest/icons/pollinations.svg', harf:'P', renk:'#16a34a', aciklama: 'pollinations.ai · GPT-OSS 20B, anahtarsız (45 sn arayla)' },
+    kilo_auto: { ad: 'Kilo Auto Free', dosya: 'haricimodeller.js', ikon:'https://unpkg.com/@lobehub/icons-static-svg@latest/icons/kilocode.svg', harf:'K', renk:'#111111', aciklama: 'Kilo Gateway · en uygun ücretsiz modeli seçer' },
+    kilo_nemotron: { ad: 'Nemotron', dosya: 'haricimodeller.js', ikon:'https://unpkg.com/@lobehub/icons-static-svg@latest/icons/nvidia-color.svg', aciklama: 'NVIDIA · Nemotron ailesi (Kilo)' },
+    freeai: { ad: 'FreeAI', dosya: 'haricimodeller.js', harf:'F', renk:'#8b5cf6', aciklama: 'apiaifree.com · "free-ai" modeli' },
+    freeaifast: { ad: 'FreeAI Fast', dosya: 'haricimodeller.js', harf:'F', renk:'#a78bfa', aciklama: 'apiaifree.com · aynı model, kısa yanıt' },
+    llmfree: { ad: 'LLM Free', dosya: 'haricimodeller.js', harf:'L', renk:'#f59e0b', aciklama: 'apillmfree.com · "free-ai" modeli' }
+  };
+  (function () {
+    const TICK = '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    Object.keys(MODELLER).forEach(k => {
+      const m = MODELLER[k];
+      if (m.dosya === 'lite.js' || m.dosya === 'pro.js') return;
+      const b = document.createElement('button');
+      b.className = 'plus-menu-item';
+      b.type = 'button';
+      b.dataset.model = k;
+      const harfSvg = '<svg class="mico" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="' + m.renk + '"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="-apple-system,Segoe UI,Roboto,sans-serif">' + m.harf + '</text></svg>';
+      b.innerHTML = (m.ikon ? '<span class="mico-img"></span>' : harfSvg) + '<span></span>' + TICK;
+      if (m.ikon) {
+        const im = document.createElement('img');
+        im.alt = ''; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; im.src = m.ikon;
+        im.onerror = () => { im.remove(); b.querySelector('.mico-img').textContent = m.ad.charAt(0); };
+        b.querySelector('.mico-img').appendChild(im);
+      }
+      const sp = b.querySelector('span:not(.mico-img)');
+      sp.appendChild(document.createTextNode(m.ad));
+      const sm = document.createElement('small');
+      sm.textContent = m.aciklama;
+      sp.appendChild(sm);
+      document.getElementById('modelScroll').appendChild(b);
+    });
+  })();
+  (function () {
+    const satirlar = modelMenu.querySelectorAll('.plus-menu-item');
+    satirlar.forEach((el, i) => el.style.setProperty('--d', (0.10 + Math.min(i, 12) * 0.045).toFixed(3) + 's'));
+  })();
+  let seciliModel = 'lite';
+  try {
+    const k = localStorage.getItem(MODEL_KEY);
+    if (k && MODELLER[k] && !MODELLER[k].kilitli) seciliModel = k;
+    else if (k && k !== 'lite') localStorage.setItem(MODEL_KEY, 'lite'); // kilitli / bilinmeyen model kayıtlıysa herkes Lite'a döner
+  } catch (_) {}
+
+  function modelArayuzuGuncelle() {
+    modelPillLabel.textContent = MODELLER[seciliModel].ad;
+    modelMenu.querySelectorAll('[data-model]').forEach(b => {
+      b.classList.toggle('sel', b.dataset.model === seciliModel);
+    });
+  }
+  modelArayuzuGuncelle();
+
+  // Model dosyasını ilk kullanıldığında yükler (sayfa yenilemeden geçiş).
+  // Aynı dosyayı paylaşan modeller (haricimodeller.js) tek sefer yüklenir.
+  const modelOnbellek = {};
+  const yuklenenDosyalar = {};
+  function modelYukle(anahtar) {
+    if (modelOnbellek[anahtar]) return modelOnbellek[anahtar];
+    const info = MODELLER[anahtar];
+    if (!info) return Promise.reject(new Error('bilinmeyen model'));
+
+    // Zaten window.LuiModeller'da varsa dosya yüklemeye gerek yok
+    if (window.LuiModeller && window.LuiModeller[anahtar] && typeof window.LuiModeller[anahtar].yanit === 'function') {
+      modelOnbellek[anahtar] = Promise.resolve(window.LuiModeller[anahtar]);
+      return modelOnbellek[anahtar];
+    }
+
+    modelOnbellek[anahtar] = new Promise((coz, red) => {
+      window.LuiModeller = window.LuiModeller || {};
+
+      // Aynı dosya daha önce yükleniyorsa / yüklendiyse bekle
+      const dosya = info.dosya;
+      if (yuklenenDosyalar[dosya]) {
+        yuklenenDosyalar[dosya].then(() => {
+          const m = window.LuiModeller[anahtar];
+          if (m && typeof m.yanit === 'function') coz(m);
+          else red(new Error('model bulunamadı: ' + anahtar));
+        }).catch(red);
+        return;
+      }
+
+      const p = new Promise((c2, r2) => {
+        const sc = document.createElement('script');
+        sc.src = dosya;
+        sc.onload = () => c2();
+        sc.onerror = () => r2(new Error('dosya yüklenemedi: ' + dosya));
+        document.head.appendChild(sc);
+      });
+      yuklenenDosyalar[dosya] = p;
+      p.then(() => {
+        const m = window.LuiModeller[anahtar];
+        if (m && typeof m.yanit === 'function') coz(m);
+        else red(new Error('model bulunamadı: ' + anahtar));
+      }).catch(err => {
+        delete yuklenenDosyalar[dosya];
+        red(err);
+      });
+    }).catch(err => { delete modelOnbellek[anahtar]; throw err; });
+    return modelOnbellek[anahtar];
+  }
+  modelYukle(seciliModel).catch(() => {}); // seçili modeli önceden hazırla
+
+  modelPill.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (modelMenu.classList.contains('show')) plusMenusuKapat(); else modelMenusuAc();
+  });
+  modelFloat.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    plusMenusuKapat();
+  });
+  modelMenu.querySelectorAll('[data-model]').forEach(b => {
+    b.addEventListener('click', () => {
+      const key = b.dataset.model;
+      if (!MODELLER[key] || MODELLER[key].kilitli) {
+        b.classList.remove('salla'); void b.offsetWidth; b.classList.add('salla');
+        return;
+      }
+      seciliModel = key;
+      try { localStorage.setItem(MODEL_KEY, seciliModel); } catch (_) {}
+      modelArayuzuGuncelle();
+      modelYukle(seciliModel).catch(() => {});
+      plusMenusuKapat();
+    });
+  });
+
+  plusFloat.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    plusMenusuKapat();
+  });
+
+  plus.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (plusMenu.classList.contains('show')) {
+      plusMenusuKapat();
+    } else {
+      plusMenusuAc();
+    }
+  });
+
+  plusBackdrop.addEventListener('click', plusMenusuKapat);
+  plusBackdrop.addEventListener('touchstart', e => {
+    e.preventDefault();
+    plusMenusuKapat();
+  }, { passive: false });
+
+  const imageInput = document.getElementById('imageInput');
+  const kilitSalla = b => { b.classList.remove('salla'); void b.offsetWidth; b.classList.add('salla'); };
+  document.getElementById('imageSelectBtn').addEventListener('click', e => kilitSalla(e.currentTarget)); // henüz geliştirilmedi
+  document.getElementById('fileSelectBtn').addEventListener('click', e => kilitSalla(e.currentTarget)); // henüz geliştirilmedi
+
+  const IKON = {
+    dosya: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+    resim: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+    muzik: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+  };
+
+  function dosyalariEkle(inp) {
+    const files = Array.from(inp.files || []);
+    plusMenusuKapat();
+    if (!files.length) return;
+
+    files.forEach(file => {
+      const url = URL.createObjectURL(file);
+      const ad = file.name.toLowerCase();
+      const tur = (file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|svg|heic|heif|avif|tiff?|ico|jfif)$/.test(ad)) ? 'resim'
+                : (file.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|m4a|aac|flac|wma|opus|aiff?|amr|midi?|weba)$/.test(ad)) ? 'muzik' : 'dosya';
+      const chip = document.createElement('div');
+      chip.className = 'file-chip';
+      chip.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IKON[tur]}</svg>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+        <a href="${url}">İndir</a>
+      `;
+      chip.querySelector('span').textContent = file.name;
+      chip.querySelector('a').setAttribute('download', file.name);
+      chat.appendChild(chip);
+    });
+
+    autoFollow = true;
+    userTouching = false;
+    enAlta(false);
+    inp.value = '';
+  }
+  [fileInput, imageInput].forEach(inp => inp.addEventListener('change', () => dosyalariEkle(inp)));
+
+  // Kullanıcı manuel kaydırıyor mu takibi
+  let userTouching = false;
+  let autoFollow = true;
+
+  chat.addEventListener('touchstart', () => { userTouching = true; kaydirmaId++; }, { passive: true });
+  chat.addEventListener('touchend', () => {
+    setTimeout(() => { userTouching = false; }, 120);
+  }, { passive: true });
+  chat.addEventListener('wheel', () => {
+    autoFollow = nearBottom(40);
+  }, { passive: true });
+
+  function fitPad() {
+    document.documentElement.style.setProperty('--cpad', (composer.offsetHeight + 16) + 'px');
+  }
+
+  function nearBottom(esik = 80) {
+    return chat.scrollHeight - chat.scrollTop - chat.clientHeight <= esik;
+  }
+
+  function checkDown() {
+    const far = !nearBottom(80);
+    downBtn.classList.toggle('show', far);
+    if (userTouching) {
+      autoFollow = nearBottom(40);
+    }
+  }
+
+  let kaydirmaId = 0;
+  function yumusakAlta() {
+    autoFollow = true;
+    const id = ++kaydirmaId;
+    const bas = chat.scrollTop;
+    const ilk = chat.scrollHeight - chat.clientHeight;
+    const sure = Math.min(520, Math.max(260, Math.abs(ilk - bas) / 4));
+    const t0 = performance.now();
+    chat.style.scrollBehavior = 'auto';
+    const adim = now => {
+      if (id !== kaydirmaId) return;
+      const hedef = chat.scrollHeight - chat.clientHeight;
+      const p = Math.min(1, (now - t0) / sure);
+      chat.scrollTop = bas + (hedef - bas) * (1 - Math.pow(1 - p, 3));
+      if (p < 1) requestAnimationFrame(adim);
+      else { chat.scrollTop = chat.scrollHeight - chat.clientHeight; checkDown(); }
+    };
+    requestAnimationFrame(adim);
+  }
+
+  function enAlta(smooth = false) {
+    if (smooth) { yumusakAlta(); return; }
+    kaydirmaId++;
+    autoFollow = true;
+    const git = () => {
+      const hedef = chat.scrollHeight - chat.clientHeight;
+      if (hedef <= 0) {
+        checkDown();
+        return;
+      }
+      if (smooth) {
+        chat.scrollTo({ top: hedef, behavior: 'smooth' });
+      } else {
+        chat.scrollTop = hedef;
+      }
+      checkDown();
+    };
+
+    git();
+    requestAnimationFrame(() => {
+      git();
+      setTimeout(git, 60);
+    });
+  }
+
+  new ResizeObserver(() => {
+    fitPad();
+    if (autoFollow && !userTouching) {
+      chat.scrollTop = chat.scrollHeight - chat.clientHeight;
+    }
+    checkDown();
+  }).observe(composer);
+
+  chat.addEventListener('scroll', checkDown, { passive: true });
+  let dipteMiydi = true, kbZaman = 0;
+  chat.addEventListener('scroll', () => {
+    if (Date.now() - kbZaman < 600) return; // klavye yüksekliği değişirken oluşan kaymaları sayma
+    dipteMiydi = nearBottom(160);
+  }, { passive: true });
+
+  // Dokunmak yeter: parmak kalkınca (kısa dokunuş) hemen en alta iner
+  let dokunus = null, sonDokunus = 0;
+  downBtn.addEventListener('pointerdown', e => { dokunus = { x: e.clientX, y: e.clientY }; });
+  downBtn.addEventListener('pointerup', e => {
+    if (!dokunus) return;
+    const d = Math.hypot(e.clientX - dokunus.x, e.clientY - dokunus.y);
+    dokunus = null;
+    if (d < 16) { sonDokunus = Date.now(); enAlta(true); }
+  });
+  downBtn.addEventListener('pointercancel', () => { dokunus = null; });
+  downBtn.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (Date.now() - sonDokunus > 600) enAlta(true);
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      kbZaman = Date.now();
+      fitPad();
+      // Klavye açılırken: sohbetin en altındaysan altta kal, yukarıda okuyorsan yerinde kal
+      autoFollow = dipteMiydi;
+      if (dipteMiydi && !userTouching) {
+        enAlta(false);
+        // Klavye animasyonu bitene kadar tekrar alta indir (tam dibe oturmuyordu)
+        [120, 300, 600].forEach(t => setTimeout(() => {
+          if (dipteMiydi && !userTouching) { chat.scrollTop = chat.scrollHeight - chat.clientHeight; checkDown(); }
+        }, t));
+      }
+    });
+  }
+
+  let busy = false;
+  let stopRequested = false;
+
+  function setSendState() {
+    const has = input.value.trim().length > 0;
+    if (busy) {
+      send.disabled = false;
+      send.classList.add('active', 'stopping');
+      send.setAttribute('aria-label', 'Durdur');
+      send.innerHTML = STOP_ICON;
+    } else {
+      send.classList.remove('stopping');
+      send.disabled = !has;
+      send.classList.toggle('active', has);
+      send.setAttribute('aria-label', 'Gönder');
+      send.innerHTML = SEND_ICON;
+    }
+  }
+
+  function update() {
+    input.style.height = '28px';
+    input.style.height = Math.min(Math.max(input.scrollHeight, 28), 140) + 'px';
+    fitPad();
+    setSendState();
+  }
+  input.addEventListener('input', update);
+
+  const bekle = ms => new Promise(r => setTimeout(r, ms));
+
+  async function yaz(el, metin) {
+    const adim = Math.max(1, Math.ceil(metin.length / 350));
+    for (let i = 0; i < metin.length; i += adim) {
+      if (stopRequested) {
+        el.textContent = metin.slice(0, i);
+        break;
+      }
+      el.textContent = metin.slice(0, i + adim);
+      if (autoFollow && !userTouching) {
+        chat.scrollTop = chat.scrollHeight - chat.clientHeight;
+      }
+      checkDown();
+      await bekle(18);
+    }
+    if (!stopRequested) {
+      el.textContent = metin;
+    }
+    if (autoFollow && !userTouching) {
+      enAlta(false);
+    }
+    checkDown();
+  }
+
+  const REGEN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
+  let sonSoru = '';
+
+  function tekrarTuslariniKaldir() {
+    chat.querySelectorAll('.regen-btn').forEach(b => b.remove());
+  }
+
+  function yanitKapsulu(ok, modelAdi) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ai-wrap';
+    const ad = modelAdi || 'Lui';
+    wrap.dataset.model = ad;
+
+    const a = document.createElement('div');
+    a.className = 'ai' + (ok ? '' : ' err');
+
+    const note = document.createElement('div');
+    note.className = 'ai-note';
+    note.textContent = 'Yanıt durduruldu';
+    note.hidden = true;
+
+    const actions = document.createElement('div');
+    actions.className = 'ai-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.setAttribute('aria-label', 'Yanıtı kopyala');
+    copyBtn.innerHTML = COPY_ICON;
+    copyBtn.addEventListener('click', async () => {
+      const ko = await metinKopyala(a.textContent);
+      if (!ko) return;
+      copyBtn.classList.add('copied');
+      copyBtn.innerHTML = CHECK_ICON;
+      setTimeout(() => {
+        copyBtn.classList.remove('copied');
+        copyBtn.innerHTML = COPY_ICON;
+      }, 1600);
+    });
+
+    const regenBtn = document.createElement('button');
+    regenBtn.type = 'button';
+    regenBtn.className = 'copy-btn regen-btn';
+    regenBtn.setAttribute('aria-label', 'Yanıtı yeniden yazdır');
+    regenBtn.innerHTML = REGEN_ICON;
+    regenBtn.addEventListener('click', () => {
+      if (busy) return;
+      const yanitlar = chat.querySelectorAll('.ai-wrap');
+      if (!yanitlar.length || yanitlar[yanitlar.length - 1] !== wrap) return; // yalnızca son yanıt
+      // Soruyu ekrandaki son kullanıcı mesajından al (sayfa yenilense / sohbet değişse de çalışır)
+      const mesajlar = chat.querySelectorAll('.msg');
+      const sonMsg = mesajlar[mesajlar.length - 1];
+      const soru = sonMsg ? (sonMsg.dataset.rawText || sonMsg.textContent) : sonSoru;
+      if (!soru) return;
+      sonSoru = soru;
+      wrap.remove();
+      cevapUret(soru, { ts: sonMsg ? Number(sonMsg.dataset.ts) || 0 : 0 });
+    });
+
+    const disc = document.createElement('div');
+    disc.className = 'ai-disc';
+    disc.textContent = ad + ' bir yapay zekadır ve hata yapabilir.';
+
+    actions.appendChild(copyBtn);
+    actions.appendChild(regenBtn);
+    wrap.appendChild(a);
+    wrap.appendChild(note);
+    wrap.appendChild(actions);
+    wrap.appendChild(disc);
+    return { wrap, a, note, actions, copyBtn };
+  }
+
+  // Her durumda (hata olsa bile) meşgul durumu sıfırlanır: yeniden yanıtlama takılı kalmaz
+  async function cevapUret(soru, opts) {
+    try {
+      await cevapUretIc(soru, opts || {});
+    } catch (e) {
+      console.error(e);
+      chat.querySelectorAll('.dots').forEach(d => d.remove());
+    } finally {
+      busy = false;
+      stopRequested = false;
+      update();
+    }
+  }
+
+  async function cevapUretIc(soru, opts) {
+    tekrarTuslariniKaldir();
+
+    const dots = document.createElement('div');
+    dots.className = 'dots';
+    dots.innerHTML = '<span></span><span></span><span></span>';
+    chat.appendChild(dots);
+
+    busy = true;
+    stopRequested = false;
+    update();
+
+    autoFollow = true;
+    userTouching = false;
+    enAlta(false);
+
+    let sonuc;
+    try {
+      const model = await modelYukle(seciliModel);
+      sonuc = await model.yanit(soru, { simdi: opts.ts || Date.now() });
+    } catch (e) {
+      sonuc = { durum: 'hata', metin: 'Yanıt verilemiyor. Bir sorun oluştu.' };
+    }
+
+    dots.remove();
+
+    // Otomatik modda yanıtı veren modelin adı, aksi halde seçili modelin adı
+    const yanitModeli = (sonuc && sonuc.model) ? sonuc.model : (MODELLER[seciliModel] ? MODELLER[seciliModel].ad : 'Lui');
+    const k = yanitKapsulu(sonuc.durum === 'ok', yanitModeli);
+    chat.appendChild(k.wrap);
+
+    let durduruldu = stopRequested;
+    if (durduruldu) {
+      k.a.remove();
+      k.copyBtn.style.display = 'none';
+    } else {
+      if (autoFollow && !userTouching) {
+        chat.scrollTop = chat.scrollHeight - chat.clientHeight;
+      }
+      await yaz(k.a, sonuc.metin);
+      durduruldu = k.a.textContent.length < sonuc.metin.length;
+    }
+
+    const yanitMetni = k.a.textContent || '';
+
+    k.note.hidden = !durduruldu;
+    k.actions.classList.add('show');
+
+    if (autoFollow && !userTouching) {
+      enAlta(false);
+    }
+    checkDown();
+
+    busy = false;
+    stopRequested = false;
+    update();
+    saveCurrentMessages();
+  }
+
+  send.addEventListener('click', () => {
+    if (busy) {
+      stopRequested = true;
+      return;
+    }
+
+    if (send.disabled) return;
+
+    const soru = input.value.trim();
+    if (!soru) return;
+
+    const m = document.createElement('div');
+    m.className = 'msg';
+    m.textContent = soru;
+    m.dataset.rawText = soru;
+    m.dataset.time = tarihSaatFormatla(new Date());
+    const ts = Date.now();
+    m.dataset.ts = ts;
+    uzunBasmaBagla(m);
+    chat.appendChild(m);
+
+    input.value = '';
+    taslakKaydet(); // gönderildi: taslak silinir
+    update();
+    input.blur(); // gönderince klavye kapansın, kapsül eski haline insin
+    sonSoru = soru;
+    saveCurrentMessages();
+    cevapUret(soru, { ts });
+  });
+
+  /* ---- iPhone tarzı liquid glass fiziği: esneme + parmağı takip eden ışık ---- */
+  (function () {
+    const SEL = '.menu, .menu-btn, .down-btn, .msg-popover, .plus-menu, .plus, .send, .msg, .dlg-btn, .copy-btn';
+    const K = 320, C = 17;               // yay sertliği / sönümleme (C düştükçe daha fazla zıplar)
+    const durumlar = new WeakMap();
+    const sinirla = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function durum(el) {
+      let st = durumlar.get(el);
+      if (!st) {
+        st = { x: 0, y: 0, sx: 1, sy: 1, vx: 0, vy: 0, vsx: 0, vsy: 0,
+               tx: 0, ty: 0, tsx: 1, tsy: 1, raf: 0, last: 0, basili: false,
+               w: 0, h: 0, ox: 0, oy: 0 };
+        durumlar.set(el, st);
+      }
+      return st;
+    }
+
+    function uygula(el, st) {
+      // Ölçek, elemanın transform-origin noktasına göre yapılır; merkezde kalsın diye telafi et
+      const cx = (1 - st.sx) * (st.w / 2 - st.ox);
+      const cy = (1 - st.sy) * (st.h / 2 - st.oy);
+      el.style.translate = (st.x + cx).toFixed(2) + 'px ' + (st.y + cy).toFixed(2) + 'px';
+      el.style.scale = st.sx.toFixed(4) + ' ' + st.sy.toFixed(4);
+    }
+
+    function adim(el, st, now) {
+      let dt = Math.min((now - st.last) / 1000, 1 / 30);
+      st.last = now;
+      const n = 2, h = dt / n;
+      for (let i = 0; i < n; i++) {
+        st.vx += (-K * (st.x - st.tx) - C * st.vx) * h;   st.x += st.vx * h;
+        st.vy += (-K * (st.y - st.ty) - C * st.vy) * h;   st.y += st.vy * h;
+        st.vsx += (-K * (st.sx - st.tsx) - C * st.vsx) * h; st.sx += st.vsx * h;
+        st.vsy += (-K * (st.sy - st.tsy) - C * st.vsy) * h; st.sy += st.vsy * h;
+      }
+      uygula(el, st);
+      const dinlendi = !st.basili &&
+        Math.abs(st.x - st.tx) < 0.05 && Math.abs(st.y - st.ty) < 0.05 &&
+        Math.abs(st.sx - st.tsx) < 0.002 && Math.abs(st.sy - st.tsy) < 0.002 &&
+        Math.abs(st.vx) + Math.abs(st.vy) < 0.5 && Math.abs(st.vsx) + Math.abs(st.vsy) < 0.05;
+      if (dinlendi) {
+        st.raf = 0;
+        el.style.translate = '';
+        el.style.scale = '';
+        st.x = st.y = 0; st.sx = st.sy = 1; st.vx = st.vy = st.vsx = st.vsy = 0;
+        return;
+      }
+      st.raf = requestAnimationFrame(t => adim(el, st, t));
+    }
+
+    function baslat(el, st) {
+      if (st.raf) return;
+      st.last = performance.now();
+      st.raf = requestAnimationFrame(t => adim(el, st, t));
+    }
+
+    function basmaOlcegi(w, h) {
+      const m = Math.max(w, h);
+      if (m < 70) return 1.13;
+      if (m < 150) return 1.07;
+      if (m < 300) return 1.035;
+      return 1.018;
+    }
+
+    document.addEventListener('pointerdown', e => {
+      if (document.body.classList.contains('perf')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const el = e.target.closest && e.target.closest(SEL);
+      if (!el) return;
+      if (el.matches('.model-menu')) return;
+      // Gönder tuşu griyken (pasifken) efekt yok; sadece mavi (aktif / durdur) iken var
+      if (el.matches('.send') && !el.classList.contains('active')) return;
+
+      const st = durum(el);
+      const rect = el.getBoundingClientRect();
+      st.w = el.offsetWidth || rect.width;
+      st.h = el.offsetHeight || rect.height;
+      const to = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+      st.ox = isNaN(to[0]) ? st.w / 2 : to[0];
+      st.oy = isNaN(to[1]) ? st.h / 2 : to[1];
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const P = basmaOlcegi(st.w, st.h);
+      const lim = Math.min(12, st.w * 0.2);
+      const yaricap = sinirla(Math.min(st.w, st.h) * 1.3, 50, 120);
+
+      st.basili = true;
+      el.style.setProperty('--gr', yaricap + 'px');
+      if (!el.__pf && getComputedStyle(el).position === 'static') { el.__pf = true; el.style.position = 'relative'; }
+      el.style.isolation = 'isolate';
+      clearTimeout(el.__pt);
+      el.classList.add('glow-on');
+
+      const hedefle = (px, py) => {
+        // Işık: parmak nerede olursa olsun elemanın sınırları içinde kalır
+        el.style.setProperty('--gx', sinirla(px - rect.left, 0, rect.width) + 'px');
+        el.style.setProperty('--gy', sinirla(py - rect.top, 0, rect.height) + 'px');
+        // Esneme: parmağa doğru uzar (lastik gibi sınırlı), karşı eksende hafif incelir
+        const ox = px - cx, oy = py - cy;
+        const ex = Math.min(Math.abs(ox) / st.w, 1.2);
+        const ey = Math.min(Math.abs(oy) / st.h, 1.2);
+        st.tsx = Math.min(P + 0.10 * ex - 0.04 * ey, 1.35);
+        st.tsy = Math.min(P + 0.10 * ey - 0.04 * ex, 1.35);
+        st.tx = Math.sign(ox) * lim * (1 - Math.exp(-Math.abs(ox) / st.w));
+        st.ty = Math.sign(oy) * lim * (1 - Math.exp(-Math.abs(oy) / st.h));
+        baslat(el, st);
+      };
+
+      const hareket = ev => { if (ev.pointerId === e.pointerId) hedefle(ev.clientX, ev.clientY); };
+      const birak = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        document.removeEventListener('pointermove', hareket);
+        document.removeEventListener('pointerup', birak);
+        document.removeEventListener('pointercancel', birak);
+        st.basili = false;
+        st.tx = st.ty = 0; st.tsx = st.tsy = 1;
+        el.classList.remove('glow-on');
+        el.__pt = setTimeout(() => { if (!el.classList.contains('glow-on')) { if (el.__pf) { el.style.position = ''; el.__pf = false; } el.style.isolation = ''; } }, 360);
+        baslat(el, st);
+      };
+      document.addEventListener('pointermove', hareket);
+      document.addEventListener('pointerup', birak);
+      document.addEventListener('pointercancel', birak);
+      hedefle(e.clientX, e.clientY);
+    });
+  })();
+
+  /* ---- Sohbet yükleme / menü eylemleri ---- */
+  const aktifChat = ensureChat();
+  // Mesajları geri yükle (fonksiyonlar tanımlı olduktan sonra)
+  if (aktifChat.messages && aktifChat.messages.length) {
+    restoreMessages(aktifChat);
+  }
+
+  /* ---- Yarım kalan yazı (taslak): sohbet başına saklanır, sayfa değişse/kapansa da durur ---- */
+  const DRAFT_KEY = 'qds_drafts';
+  function taslaklariOku() {
+    try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); return (d && typeof d === 'object') ? d : {}; }
+    catch (_) { return {}; }
+  }
+  function taslakKaydet() {
+    if (!currentChatId) return;
+    const d = taslaklariOku();
+    if (input.value.length) d[currentChatId] = input.value; else delete d[currentChatId];
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {}
+  }
+  (function taslakGeriYukle() {
+    const d = taslaklariOku();
+    // Silinmiş sohbetlerin taslaklarını temizle
+    const ids = new Set(loadChats().map(c => c.id));
+    let kirli = false;
+    Object.keys(d).forEach(k => { if (!ids.has(k)) { delete d[k]; kirli = true; } });
+    if (kirli) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {} }
+    if (currentChatId && typeof d[currentChatId] === 'string' && d[currentChatId]) {
+      input.value = d[currentChatId];
+    }
+  })();
+  input.addEventListener('input', taslakKaydet);
+  window.addEventListener('pagehide', taslakKaydet);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') taslakKaydet(); });
+
+  // Sayfa kapanırken / gizlenirken kaydet
+  window.addEventListener('pagehide', saveCurrentMessages);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveCurrentMessages();
+  });
+
+  update();
+</script>
+<script>
+(function () {
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  let maxVvh = vv ? vv.height : 0, lastW = window.innerWidth, klavyeAcikti = false;
+  function gorunurAlan() {
+    let vt = 0, kb = 0;
+    if (vv) {
+      vt = Math.max(0, vv.offsetTop);
+      kb = Math.max(0, root.clientHeight - vv.height - vv.offsetTop);
+    }
+    root.style.setProperty('--vt', vt + 'px');
+    root.style.setProperty('--kb', kb + 'px');
+    if (vv) root.style.setProperty('--app-h', (vv.offsetTop + vv.height) + 'px');
+    else root.style.removeProperty('--app-h');
+    if (vv) {
+      if (vv.height > maxVvh || Math.abs(window.innerWidth - lastW) > 50) { maxVvh = vv.height; lastW = window.innerWidth; }
+      const acik = (maxVvh - vv.height) > 120;
+      if (klavyeAcikti && !acik) {
+        // Klavye geri tuşuyla kapandı: imleç kalmasın (tuşlar klavyeyi yeniden açıyordu)
+        const ta = document.getElementById('input');
+        if (ta && document.activeElement === ta) ta.blur();
+      }
+      klavyeAcikti = acik;
+      document.body.classList.toggle('kb-open', acik);
+    }
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }
+  if (vv) { vv.addEventListener('resize', gorunurAlan); vv.addEventListener('scroll', gorunurAlan); }
+  window.addEventListener('resize', gorunurAlan);
+  window.addEventListener('scroll', () => { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(gorunurAlan, 300));
+
+  // Uygulama arka plandan dönünce: yanlış kalmış yükseklik / kapsül boyutunu sıfırla
+  function toparla() {
+    gorunurAlan();
+    const ta = document.getElementById('input');
+    if (ta) {
+      ta.style.height = '28px';
+      ta.style.height = Math.min(Math.max(ta.scrollHeight, 28), 140) + 'px';
+      if (!ta.value) ta.style.height = '28px';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { toparla(); setTimeout(toparla, 250); }
+    else { const ta = document.getElementById('input'); if (ta && document.activeElement === ta) ta.blur(); }
+  });
+  window.addEventListener('pageshow', () => { toparla(); setTimeout(toparla, 250); });
+  window.addEventListener('focus', () => setTimeout(toparla, 150));
+  // Arayüz tuşları textarea'ya odak verip klavyeyi açmasın / kapatmasın
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('button, a, .menu, .plus-menu, .model-menu, [role="button"]');
+    if (!b) return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') e.preventDefault();
+    // Klavye kapalıyken yazı kutusunda kalmış odak varsa bırak
+    const ta = document.getElementById('input');
+    if (ta && document.activeElement === ta && !klavyeAcikti) ta.blur();
+  }, { passive: false, capture: true });
+  // Boş yere dokununca da (klavye kapalıysa) imleç kalmasın
+  document.addEventListener('touchend', e => {
+    if (e.target.closest && e.target.closest('.capsule, .plus-menu, .model-menu')) return;
+    const ta = document.getElementById('input');
+    if (ta && document.activeElement === ta && !klavyeAcikti) ta.blur();
+  }, { passive: true });
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (el === document.getElementById('input') || el.id === 'rnInput') return;
+    if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.id !== 'rnInput')) el.blur();
+  });
+  gorunurAlan();
+})();
+</script>
+
+
+</body>
+</html>

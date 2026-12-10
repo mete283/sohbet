@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#f9f9f7">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Sohbetler · Lui</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #f9f9f7; color: #111;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  body.dark { background: #121214; color: #f2f2f3; color-scheme: dark; }
+  body.dark svg[stroke="#000"] { stroke: #f2f2f3; }
+
+  .page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+  }
+  .back {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid #e2e2e2;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; padding: 0;
+  }
+  body.dark .back { background: #1e1e21; border-color: #35353a; }
+  .back svg {
+    width: 20px; height: 20px;
+    stroke: #111; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  }
+  body.dark .back svg { stroke: #f2f2f3; }
+  .title {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.03em;
+    margin-left: 4px; /* biraz daha sağa */
+  }
+
+  .search-wrap { width: 100%; margin-bottom: 12px; flex-shrink: 0; }
+  .search-capsule {
+    width: 100%; height: 44px; border-radius: 22px;
+    background: #fff; border: 1px solid #e6e6e3;
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  }
+  body.dark .search-capsule { background: #1e1e21; border-color: #35353a; }
+  .search-capsule svg {
+    width: 18px; height: 18px; stroke: #999; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
+  }
+  body.dark .search-capsule svg { stroke: #7d7d83; }
+  .search-capsule input {
+    flex: 1; min-width: 0; height: 100%; border: none; outline: none;
+    background: transparent; color: #111; font-size: 15px; font-weight: 500;
+    -webkit-user-select: text; user-select: text;
+  }
+  body.dark .search-capsule input { color: #f2f2f3; }
+  .search-capsule input::placeholder { color: #999; font-weight: 400; }
+  body.dark .search-capsule input::placeholder { color: #7d7d83; }
+  .search-clear {
+    width: 22px; height: 22px; border-radius: 11px; border: none;
+    background: rgba(142,142,147,0.25); color: #111; font-size: 14px; line-height: 1;
+    cursor: pointer; display: none; align-items: center; justify-content: center;
+    flex-shrink: 0; padding: 0;
+  }
+  body.dark .search-clear { color: #f2f2f3; }
+  .search-clear.show { display: flex; }
+
+  .new-btn {
+    width: 100%; height: 48px; border: none; border-radius: 24px;
+    background: #1a73ff; color: #fff; font-size: 16px; font-weight: 600;
+    cursor: pointer; margin-bottom: 14px; flex-shrink: 0;
+  }
+  .new-btn:active { transform: scale(0.98); }
+
+  .list {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; min-height: 0;
+  }
+  .list::-webkit-scrollbar { display: none; }
+  .chat-pill {
+    background: #fff; border-radius: 18px; padding: 14px 16px; cursor: pointer;
+    min-height: 68px; display: flex; align-items: flex-start; gap: 10px;
+    width: 100%; overflow: hidden; box-sizing: border-box;
+    border: none;
+    touch-action: pan-y;
+  }
+  body.dark .chat-pill { background: #1e1e21; border-color: #35353a; }
+  .chat-pill:active { opacity: 0.78; }
+  .chat-pill { position: relative; }
+  .chat-pill.is-active .chat-body { padding-right: 18px; }
+  .chat-pill.is-active::after {
+    content: ""; position: absolute; top: 10px; right: 10px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #1a73ff; pointer-events: none;
+  }
+  .chat-body { flex: 1; min-width: 0; overflow: hidden; }
+  .chat-title {
+    font-size: 16px; font-weight: 600; margin-bottom: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chat-sub {
+    font-size: 13px; color: #8e8e93;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px;
+  }
+  body.dark .chat-sub { color: #9a9aa0; }
+  .chat-time {
+    font-size: 11px; color: #8e8e93; opacity: 0.9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pin-mark {
+    width: 16px; height: 16px; flex-shrink: 0; margin-top: 3px;
+    stroke: #1a73ff; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .section-title {
+    font-size: 13px; font-weight: 650; color: #8e8e93; letter-spacing: .01em;
+    padding: 6px 6px 0; flex-shrink: 0;
+  }
+  body.dark .section-title { color: #9a9aa0; }
+  .empty { text-align: center; color: #8e8e93; font-size: 14px; padding: 40px 12px; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(0,0,0,0); pointer-events: none;
+    transition: background .28s ease;
+  }
+  .overlay.open { background: rgba(0,0,0,0.42); pointer-events: auto; }
+  body.dark .overlay.open { background: rgba(0,0,0,0.55); }
+  /* ===== Liquid glass (perf kapalıyken) ===== */
+  body:not(.perf) .back,
+  body:not(.perf) .search-capsule,
+  body:not(.perf) .chat-pill,
+  body:not(.perf) .ctx-menu,
+  body:not(.perf) .dlg {
+    background: rgba(255,255,255,.48);
+    border: 1px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8);
+    backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  body.dark:not(.perf) .back,
+  body.dark:not(.perf) .search-capsule,
+  body.dark:not(.perf) .chat-pill,
+  body.dark:not(.perf) .ctx-menu,
+  body.dark:not(.perf) .dlg {
+    background: rgba(44,44,50,.5);
+    border-color: rgba(255,255,255,.14);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.06),
+                inset 0 1px 1px rgba(255,255,255,.2), inset 0 -1px 1px rgba(0,0,0,.3);
+  }
+
+  /* iPhone tarzı cam etkileşimi */
+  body:not(.perf) :is(.back, .new-btn, .chat-pill, .search-capsule, .dlg-btn) { position: relative; touch-action: none; isolation: isolate; }
+  body:not(.perf) .ctx-menu { touch-action: none; isolation: isolate; }
+  body:not(.perf) :is(.back, .new-btn, .chat-pill, .ctx-menu, .dlg-btn)::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: -1; opacity: 0; transition: opacity .28s ease;
+    background:
+      radial-gradient(circle var(--gr, 90px) at var(--gx, 50%) var(--gy, 50%),
+        rgba(255,255,255,var(--ga,.55)) 0%, rgba(255,255,255,calc(var(--ga,.55) * .65)) 30%,
+        rgba(255,255,255,calc(var(--ga,.55) * .25)) 62%, rgba(255,255,255,0) 100%),
+      rgba(0,0,0,.04);
+  }
+  body:not(.perf) { --ga: .55; }
+  body.dark:not(.perf) { --ga: .32; }
+  body:not(.perf) .glow-on::before { opacity: 1; transition: opacity .12s ease; }
+
+  /* Sohbet satırları: sade kapsül, kaydırma serbest */
+  .list { isolation: isolate; }
+  body:not(.perf) .chat-pill, body.dark:not(.perf) .chat-pill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .chat-pill { border: 0 !important; box-shadow: none !important; touch-action: pan-y !important; transform: none !important; translate: none !important; scale: none !important; }
+  .chat-pill::before { display: none !important; }
+  .chat-pill:active { opacity: 1; }
+  .chat-title-row { display:flex; align-items:center; gap:7px; min-width:0; }
+  .chat-title-row .chat-title { margin:0; min-width:0; }
+  .pin-mark { width:14px; height:14px; margin:0; flex:none; }
+  .overlay.open { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+  body.dark .overlay.open { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+  body.perf .overlay.open, body.dark.perf .overlay.open {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: rgba(0,0,0,0.30);
+  }
+  .selected-chat-float { position:absolute; z-index:1; pointer-events:none; margin:0; border:0 !important; box-shadow:0 8px 28px rgba(0,0,0,.13) !important; opacity:1 !important; }
+
+  body.perf *, body.perf *::before, body.perf *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+  /* ===== Basılı tutma menüsü (sohbetin hemen altında) ===== */
+  .ctx-menu {
+    position: fixed; z-index: 3; min-width: 210px;
+    background: #fff; border: 1px solid #e4e4e2; border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-10px) scale(.6); transform-origin: top right;
+    transition: opacity .15s ease-in, transform .15s ease-in, visibility 0s linear .15s;
+  }
+  .ctx-menu.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .18s ease-out, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+  }
+  body.dark .ctx-menu { background: #1e1e21; border-color: #35353a; }
+  .ctx-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border: none; background: transparent; color: #111;
+    font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+  }
+  body.dark .ctx-item { color: #f2f2f3; }
+  .ctx-item:active { background: rgba(128,128,128,.14); }
+  .ctx-item svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ctx-item.danger, body.dark .ctx-item.danger { color: #ff3b30; }
+  body:not(.perf) .ctx-item { background: transparent; }
+
+  body:not(.perf) .ctx-item:active { background: rgba(0,0,0,.07); }
+  body.dark:not(.perf) .ctx-item:active { background: rgba(255,255,255,.12); }
+  body:not(.perf) .selected-chat-float { animation: chatLift .45s cubic-bezier(.2,1.4,.3,1) forwards; }
+  @keyframes chatLift { from { scale: 1; } to { scale: 1.03; } }
+
+  /* ===== Yeniden adlandır penceresi (ekranın ortasında) ===== */
+  .dlg {
+    position: fixed; z-index: 4; left: 50%; top: 40%;
+    width: min(86vw, 320px); padding: 18px 16px 16px;
+    background: #fff; border-radius: 22px; border: 1px solid #e4e4e2;
+    box-shadow: 0 16px 40px rgba(0,0,0,.2);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(-50%, -50%) scale(.92);
+    transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+  }
+  .dlg.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%);
+    transition: opacity .2s ease, transform .2s ease, visibility 0s;
+  }
+  body.dark .dlg { background: #1e1e21; border-color: #35353a; }
+  body:not(.perf) .dlg.show {
+    filter: none; transform: translate(-50%, -50%);
+    transition: opacity .25s ease-out, transform .55s cubic-bezier(.2,1.25,.3,1), filter .35s ease-out, visibility 0s;
+  }
+  .dlg-title { text-align: center; font-size: 17px; font-weight: 650; margin-bottom: 12px; }
+  .dlg input {
+    width: 100%; height: 44px; border: none; border-radius: 14px; outline: none;
+    background: #f0f0f0; color: #111; padding: 0 14px; font-size: 16px;
+    -webkit-user-select: text; user-select: text;
+  }
+  body.dark .dlg input { background: #2a2a2e; color: #f2f2f3; }
+  .dlg-row { display: flex; gap: 10px; margin-top: 14px; }
+  .dlg-btn {
+    flex: 1; height: 44px; border: none; border-radius: 22px; font: inherit; font-size: 15px; font-weight: 600;
+    background: rgba(128,128,128,.18); color: inherit; cursor: pointer; box-shadow: none;
+  }
+  .dlg-btn.ok { background: #1a73ff; color: #fff; }
+
+  /* ===== ORTAK MENÜ ANİMASYONU (tüm sayfalarda aynı) =====
+     Açılış: butondan yay gibi büyür. Kapanış: aynı noktaya doğru küçülerek geri gider, sonra kaybolur. */
+  html body:not(.zz) :is(.ctx-menu) {
+    opacity: 0; visibility: hidden; pointer-events: none; filter: none;
+    transform: scale(.28);
+    transition: transform .36s cubic-bezier(.55,0,.35,1), opacity .22s ease .14s, visibility 0s linear .36s;
+  }
+  html body:not(.zz) :is(.ctx-menu).show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: transform .6s cubic-bezier(.22,1.22,.36,1), opacity .16s ease, visibility 0s;
+  }
+  html body:not(.zz) :is(.ctx-item) {
+    opacity: 0; transform: translateY(-5px); filter: none;
+    transition: opacity .2s ease .08s, transform .2s ease;
+  }
+  html body:not(.zz) :is(.ctx-menu).show :is(.ctx-item) {
+    opacity: 1; transform: none; filter: none;
+    transition: opacity .28s ease .1s, transform .5s cubic-bezier(.22,1.2,.36,1) .1s;
+  }
+  html body:not(.zz) :is(.ctx-menu).show > :nth-child(2) { transition-delay: .15s; }
+  html body:not(.zz) :is(.ctx-menu).show > :nth-child(3) { transition-delay: .2s; }
+  html body:not(.zz) :is(.ctx-menu).show > :nth-child(4) { transition-delay: .25s; }
+  html body:not(.zz) :is(.ctx-menu).show > :nth-child(5) { transition-delay: .3s; }
+
+  html body:not(.zz) .dlg {
+    filter: none; opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(-50%, -50%) scale(.82);
+    transition: transform .32s cubic-bezier(.55,0,.35,1), opacity .22s ease .1s, visibility 0s linear .32s;
+  }
+  html body:not(.zz) .dlg.show {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%);
+    transition: transform .55s cubic-bezier(.22,1.2,.36,1), opacity .18s ease, visibility 0s;
+  }
+  /* Arka plan bulanıklığı da yumuşakça gelip gitsin (bir anda kaybolmasın) */
+  html body:not(.perf):not(.zz) .overlay { -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
+    transition: background .32s ease, -webkit-backdrop-filter .32s ease, backdrop-filter .32s ease; }
+  html body:not(.perf):not(.zz) .overlay.open { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+
+  /* ===== KARANLIK TEMA: açık temadaki gri cam ile aynı ===== */
+  html body.dark:not(.perf) :is(.back, .ctx-menu) {
+    background: rgba(255,255,255,.48); border: 1px solid rgba(255,255,255,.75); color: #111;
+    -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 2px 1.5px rgba(255,255,255,1), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  html body.dark:not(.perf) :is(.back, .ctx-menu) svg { stroke: #111; }
+  html body.dark:not(.perf) .ctx-item { color: #111; }
+  html body.dark:not(.perf) .ctx-item.danger { color: #ff3b30; }
+  html body.dark:not(.perf) .ctx-item:active { background: rgba(0,0,0,.07); }
+
+  /* ===== SAF LIQUID GLASS (iOS 26/27): kırılma + ince cam + speküler kenar ===== */
+  html body:not(.perf):not(.zz) :is(.back, .search-capsule, .ctx-menu, .dlg) {
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.05) 45%, rgba(255,255,255,.12));
+    border: 1px solid rgba(255,255,255,.22);
+    -webkit-backdrop-filter: blur(5px) saturate(1.9) brightness(1.06); backdrop-filter: blur(5px) saturate(1.9) brightness(1.06);
+    box-shadow: 0 10px 32px rgba(0,0,0,.13), 0 0 0 .5px rgba(0,0,0,.07),
+                inset 0 1.5px 1px rgba(255,255,255,.85), inset 0 -1px 1px rgba(255,255,255,.35),
+                inset 0 0 16px rgba(255,255,255,.14);
+  }
+  html body:not(.perf):not(.zz) :is(.ctx-menu, .dlg) {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.42) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.40), rgba(255,255,255,.22));
+    -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.05); backdrop-filter: blur(12px) saturate(1.9) brightness(1.05);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is(.back, .search-capsule) {
+    -webkit-backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08); backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is(.ctx-menu, .dlg) {
+    -webkit-backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06); backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06);
+  }
+  /* Speküler kenar: üst-sol ve alt-sağda parlayan, ortada kaybolan cam kenarı */
+  html body:not(.perf):not(.zz) :is(.back, .search-capsule, .ctx-menu, .dlg)::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.3px;
+    pointer-events: none; z-index: 3;
+    background: linear-gradient(140deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.18) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.16) 74%, rgba(255,255,255,.85) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
+  }
+  html body:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.42), rgba(255,255,255,.2)); }
+  html body:not(.perf):not(.zz) .msg-float::after { position: sticky; display: block; }
+
+  /* Karanlık tema: koyu, saydam cam + açık yazı (artık açık temaya zorlanmıyor) */
+  html body.dark:not(.perf):not(.zz) :is(.back, .search-capsule, .ctx-menu, .dlg) {
+    color: #f2f2f3;
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%, rgba(255,255,255,.06));
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 10px 32px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10),
+                inset 0 1.5px 1px rgba(255,255,255,.45), inset 0 -1px 1px rgba(255,255,255,.12),
+                inset 0 0 16px rgba(255,255,255,.05);
+  }
+  html body.dark:not(.perf):not(.zz) :is(.ctx-menu, .dlg) {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.18) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(40,40,46,.46), rgba(24,24,28,.40));
+  }
+  html body.dark:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.1)); }
+  html body.dark:not(.perf):not(.zz) :is(.back, .search-capsule, .ctx-menu, .dlg)::after {
+    background: linear-gradient(140deg, rgba(255,255,255,.7) 0%, rgba(255,255,255,.1) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.1) 74%, rgba(255,255,255,.55) 100%);
+  }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .msg-pop-btn, .plus-menu-item, .ctx-item, .msg-pop-time, .dlg-btn) { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .msg-pop-time { color: #a8a8ae; background: rgba(255,255,255,.06); border-bottom-color: rgba(255,255,255,.1); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .plus-menu-item, .msg-pop-btn, .ctx-item):active { background: rgba(255,255,255,.14); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item.danger, .ctx-item.danger) { color: #ff6b61; }
+  html body.dark:not(.perf):not(.zz) :is(.back, .search-capsule, .ctx-menu, .dlg) svg[stroke="#000"] { stroke: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) :is(.msg-pop-btn, .plus-menu-item) svg { color: #e6e6ea; }
+  html body.dark:not(.perf):not(.zz) .model-menu .plus-menu-item small, html body.dark:not(.perf):not(.zz) .model-section { color: #9a9aa0; }
+  html body.dark:not(.perf):not(.zz) :is(#plusMenu, .model-menu) .plus-menu-item .lock { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .copy-btn.copied { color: #5bd68a; }
+  html body.dark:not(.perf):not(.zz) .back svg { stroke: #f2f2f3; }
+
+/* ===== iOS 26/27 SAF CAM v2: iç beyaz yansıma/neon yok, kenar çizgisi çapraz (sol-üst + sağ-alt) ===== */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(255,255,255,.26) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(255,255,255,.34) !important;
+}
+html.lg-refract body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(44,44,50,.42) !important;
+  border: 1px solid rgba(255,255,255,.06) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.06) !important;
+  color: #f2f2f3 !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(30,30,35,.55) !important;
+}
+html body.dark:not(.perf):not(.zz) .msg.pressing, html body:not(.perf):not(.zz) .msg.pressing { background: rgba(255,255,255,.18) !important; }
+/* Çapraz kenar çizgisi */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.35) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.35) 86%, rgba(255,255,255,.95) 100%) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,.22) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.22) 86%, rgba(255,255,255,.65) 100%) !important;
+}
+
+
+/* ===== Açık tema: menü/pencere camı koyu perdenin üstünde gri görünmesin (beyaz cam) =====
+   Blur artık overlay'in kendisinde değil ::before katmanında; içindeki cam menü/pencere kendi blur'unu kaybetmesin. */
+html body .overlay.open, html body.dark .overlay.open, html body .overlay {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body .overlay::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: rgba(0,0,0,0);
+  -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
+  transition: background .32s ease, -webkit-backdrop-filter .32s ease, backdrop-filter .32s ease;
+}
+html body:not(.perf) .overlay.open::before { background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+html body.dark:not(.perf) .overlay.open::before { background: rgba(0,0,0,.55); }
+html body.perf .overlay.open::before { background: rgba(0,0,0,.30); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== iOS 26/27 liquid glass parmak parıltısı: eleman sınırında kırpılır, dışarı taşmaz ===== */
+body:not(.perf) :is(.menu,.menu-btn,.down-btn,.msg-popover,.plus-menu,.model-menu,.plus,.send,.msg:not(.msg-float),.copy-btn,.back,.new-btn,.ctx-menu,.dlg-btn)::before {
+  content:""; display:block !important; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1;
+  opacity:0; transition:opacity .28s ease;
+  background: radial-gradient(circle var(--gr,90px) at var(--gx,50%) var(--gy,50%),
+      rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,.18) 62%, rgba(255,255,255,0) 100%),
+    rgba(0,0,0,.085);
+}
+body.dark:not(.perf) :is(.menu,.menu-btn,.down-btn,.msg-popover,.plus-menu,.model-menu,.plus,.send,.msg:not(.msg-float),.copy-btn,.back,.new-btn,.ctx-menu,.dlg-btn)::before {
+  background: radial-gradient(circle var(--gr,90px) at var(--gx,50%) var(--gy,50%),
+      rgba(255,255,255,.55) 0%, rgba(255,255,255,.28) 32%, rgba(255,255,255,.08) 64%, rgba(255,255,255,0) 100%);
+}
+body:not(.perf) .glow-on::before { opacity:1 !important; transition:opacity .12s ease; }
+
+/* Karanlık temada menü ikonları: Yeniden adlandır / Sabitle beyaz, Sil kırmızı */
+html body.dark:not(.perf) .ctx-menu .ctx-item svg { stroke: currentColor !important; }
+html body.dark .ctx-menu .ctx-item { color: #f2f2f3 !important; }
+html body.dark .ctx-menu .ctx-item.danger { color: #ff6b61 !important; }
+
+/* ===== Çift karartma düzeltmesi (index.html'deki rn-overlay ile aynı mantık) =====
+   Perde sadece ::before katmanından gelir; .overlay'in kendi arka planı şeffaf kalır. */
+html body .overlay, html body .overlay.open, html body.dark .overlay.open, html body.perf .overlay.open {
+  background: transparent !important;
+}
+/* Seçilen sohbet kapsülü: yarı saydam cam yerine opak, yazılar net */
+html body .selected-chat-float { background: #fff !important; }
+html body.dark .selected-chat-float { background: #1e1e21 !important; }
+html body .selected-chat-float .chat-title { color: #111; }
+html body.dark .selected-chat-float .chat-title { color: #f2f2f3; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="lgRefract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' preserveAspectRatio='none'><defs><linearGradient id='l' x1='0' x2='.16' y1='0' y2='0'><stop offset='0' stop-color='rgb(255,128,128)'/><stop offset='1' stop-color='rgb(255,128,128)' stop-opacity='0'/></linearGradient><linearGradient id='r' x1='.84' x2='1' y1='0' y2='0'><stop offset='0' stop-color='rgb(0,128,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(0,128,128)'/></linearGradient><linearGradient id='t' x1='0' x2='0' y1='0' y2='.22'><stop offset='0' stop-color='rgb(128,255,128)'/><stop offset='1' stop-color='rgb(128,255,128)' stop-opacity='0'/></linearGradient><linearGradient id='b' x1='0' x2='0' y1='.78' y2='1'><stop offset='0' stop-color='rgb(128,0,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(128,0,128)'/></linearGradient></defs><rect width='100' height='100' fill='rgb(128,128,128)'/><rect width='100' height='100' fill='url(%23l)'/><rect width='100' height='100' fill='url(%23r)'/><rect width='100' height='100' fill='url(%23t)'/><rect width='100' height='100' fill='url(%23b)'/></svg>" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script>(function(){try{var ua=navigator.userAgent;if(window.CSS&&CSS.supports&&window.chrome&&!/iPhone|iPad|iPod|Firefox/.test(ua)){document.documentElement.classList.add('lg-refract');}}catch(e){}})();</script>
+
+  <div class="page">
+    <div class="top">
+      <button class="back" id="btnBack" type="button" aria-label="Geri">
+        <!-- Sol ok -->
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="title">Sohbetler</div>
+    </div>
+    <div class="search-wrap">
+      <div class="search-capsule">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" id="searchInput" placeholder="Sohbet ara…" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="search-clear" id="searchClear" aria-label="Temizle">×</button>
+      </div>
+    </div>
+    <button class="new-btn" id="btnNew">Yeni sohbet</button>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="ctx-menu" id="ctxMenu" role="menu">
+      <button class="ctx-item" id="actRename" type="button">
+        <span>Yeniden adlandır</span>
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+      <button class="ctx-item" id="actPin" type="button">
+        <span id="pinLabel">Sabitle</span>
+        <svg viewBox="0 0 24 24"><path d="M9 4h6"/><path d="M10 4v6l-3 3h10l-3-3V4"/><path d="M12 13v7"/></svg>
+      </button>
+      <button class="ctx-item danger" id="actDelete" type="button">
+        <span>Sil</span>
+        <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+      </button>
+    </div>
+    <div class="dlg" id="dlg" role="dialog" aria-label="Yeniden adlandır">
+      <div class="dlg-title">Yeniden adlandır</div>
+      <input id="renameInput" maxlength="48" placeholder="Sohbet adı" autocomplete="off">
+      <div class="dlg-row">
+        <button class="dlg-btn" id="dlgCancel" type="button">İptal</button>
+        <button class="dlg-btn ok" id="dlgOk" type="button">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const KEY = 'qds_chats';
+      const ACTIVE = 'qds_active_chat';
+
+      // Tema + performans (index ile senkron)
+      const temaMeta = document.querySelector('meta[name="theme-color"]');
+      function karanlikUygula() {
+        let acik = false;
+        try { acik = localStorage.getItem('qds_dark') === '1'; } catch (_) {}
+        document.documentElement.classList.toggle('dark', acik);
+        document.body.classList.toggle('dark', acik);
+        if (temaMeta) temaMeta.setAttribute('content', acik ? '#121214' : '#f9f9f7');
+      }
+      function performansUygula() {
+        let acik = false;
+        try { acik = localStorage.getItem('qds_perf') === '1'; } catch (_) {}
+        document.body.classList.toggle('perf', acik);
+      }
+      karanlikUygula();
+      performansUygula();
+
+      function loadChats() {
+        try { return JSON.parse(localStorage.getItem(KEY) || '[]'); }
+        catch (_) { return []; }
+      }
+      function saveChats(chats) { localStorage.setItem(KEY, JSON.stringify(chats)); }
+      function uid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+      function formatWhen(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const months = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+        const dd = d.getDate();
+        const mon = months[d.getMonth()];
+        const yy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2,'0');
+        const mm = String(d.getMinutes()).padStart(2,'0');
+        return dd + ' ' + mon + ' ' + yy + ' · ' + hh + ':' + mm;
+      }
+
+      const overlay = document.getElementById('overlay');
+      const ctx = document.getElementById('ctxMenu');
+      const dlg = document.getElementById('dlg');
+      const pinLabel = document.getElementById('pinLabel');
+      const renameInput = document.getElementById('renameInput');
+      let activeId = null;
+      let suppressClick = false;
+      let selectedFloat = null;
+
+      function dropFloat(gecikme) {
+        const f = selectedFloat; selectedFloat = null;
+        if (f) setTimeout(() => f.remove(), gecikme || 0);
+      }
+      function closeSheet() {
+        overlay.classList.remove('open');
+        ctx.classList.remove('show');
+        dlg.classList.remove('show');
+        try { renameInput.blur(); } catch (_) {}
+        dropFloat(240);
+        activeId = null;
+      }
+      function openSheet(chat) {
+        document.querySelectorAll('.selected-chat-float').forEach(n => n.remove());
+        selectedFloat = null;
+        activeId = chat.id;
+        const original = document.querySelector('.chat-pill[data-chat-id="' + CSS.escape(chat.id) + '"]');
+        let r = { left: 16, right: window.innerWidth - 16, top: 120, bottom: 190 };
+        if (original) {
+          r = original.getBoundingClientRect();
+          selectedFloat = original.cloneNode(true);
+          selectedFloat.classList.add('selected-chat-float');
+          selectedFloat.style.left = r.left + 'px'; selectedFloat.style.top = r.top + 'px';
+          selectedFloat.style.width = r.width + 'px'; selectedFloat.style.height = r.height + 'px';
+          overlay.appendChild(selectedFloat);
+        }
+        pinLabel.textContent = chat.pinned ? 'Sabitten çıkar' : 'Sabitle';
+        dlg.classList.remove('show');
+
+        const mw = ctx.offsetWidth || 220, mh = ctx.offsetHeight || 140;
+        let left = Math.min(Math.max(10, r.right - mw), window.innerWidth - mw - 10);
+        let top = r.bottom + 8, origin = 'top right';
+        if (top + mh > window.innerHeight - 12) { top = r.top - mh - 8; origin = 'bottom right'; }
+        top = Math.max(10, top);
+        ctx.style.left = left + 'px'; ctx.style.top = top + 'px';
+        ctx.style.transformOrigin = origin;
+
+        overlay.classList.add('open');
+        requestAnimationFrame(() => ctx.classList.add('show'));
+      }
+
+      let searchQuery = '';
+
+      function render() {
+        const q = (searchQuery || '').trim().toLowerCase();
+        let chats = loadChats().sort((a, b) => {
+          if (!!b.pinned !== !!a.pinned) return a.pinned ? -1 : 1;
+          return (b.updated || 0) - (a.updated || 0);
+        });
+        if (q) {
+          chats = chats.filter(function (c) {
+            const title = String(c.title || 'Yeni sohbet').toLowerCase();
+            return title.indexOf(q) !== -1;
+          });
+        }
+        const list = document.getElementById('list');
+        list.innerHTML = '';
+        if (!loadChats().length) {
+          list.innerHTML = '<div class="empty">Henüz sohbet yok</div>';
+          return;
+        }
+        if (!chats.length) {
+          list.innerHTML = '<div class="empty">Aramayla eşleşen sohbet yok</div>';
+          return;
+        }
+        const activeChatId = localStorage.getItem(ACTIVE);
+
+        function previewText(raw) {
+          var t = String(raw || '').replace(/\r\n/g, '\n').trim();
+          if (!t) return 'Boş sohbet';
+          t = t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+          if (t.length > 120) t = t.slice(0, 117) + '…';
+          return t || 'Boş sohbet';
+        }
+
+        const buildChat = (chat) => {
+          const lastMsg = (chat.messages && chat.messages.length)
+            ? chat.messages[chat.messages.length - 1]
+            : null;
+          const last = lastMsg ? previewText(lastMsg.text) : 'Boş sohbet';
+          const when = formatWhen(chat.updated || chat.created);
+          const el = document.createElement('div');
+          el.className = 'chat-pill' + (chat.id === activeChatId ? ' is-active' : '');
+          el.dataset.chatId = chat.id;
+          el.innerHTML = '<div class="chat-body"><div class="chat-title-row"><div class="chat-title"></div>' +
+            (chat.pinned ? '<svg class="pin-mark" viewBox="0 0 24 24"><path d="M9 4h6"/><path d="M10 4v6l-3 3h10l-3-3V4"/><path d="M12 13v7"/></svg>' : '') +
+            '</div><div class="chat-sub"></div><div class="chat-time"></div></div>';
+          el.querySelector('.chat-title').textContent = chat.title || 'Yeni sohbet';
+          el.querySelector('.chat-sub').textContent = last;
+          el.querySelector('.chat-time').textContent = when;
+
+          el.addEventListener('click', (e) => {
+            if (suppressClick) { e.preventDefault(); e.stopPropagation(); return; }
+            localStorage.setItem(ACTIVE, chat.id);
+            location.href = 'index.html';
+          });
+
+          let timer = null, sx = 0, sy = 0, holding = false;
+          const cancelHold = () => { if (timer) { clearTimeout(timer); timer = null; } };
+          el.addEventListener('pointerdown', (e) => {
+            holding = false;
+            sx = e.clientX; sy = e.clientY;
+            timer = setTimeout(() => {
+              holding = true;
+              suppressClick = true;
+              openSheet(chat);
+              try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
+            }, 420);
+          });
+          el.addEventListener('pointermove', (e) => {
+            if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) cancelHold();
+          });
+          el.addEventListener('pointerup', () => {
+            cancelHold();
+            setTimeout(() => { suppressClick = holding; holding = false; }, 50);
+          });
+          el.addEventListener('pointercancel', () => { cancelHold(); holding = false; });
+          el.addEventListener('contextmenu', (e) => { e.preventDefault(); openSheet(chat); });
+
+          list.appendChild(el);
+        };
+
+        const pinned = chats.filter(c => c.pinned);
+        const others = chats.filter(c => !c.pinned);
+        const baslik = (t) => {
+          const h = document.createElement('div');
+          h.className = 'section-title';
+          h.textContent = t;
+          list.appendChild(h);
+        };
+        if (pinned.length) {
+          baslik('Sabitlenenler');
+          pinned.forEach(buildChat);
+          if (others.length) baslik('Sohbetler');
+          others.forEach(buildChat);
+        } else {
+          others.forEach(buildChat);
+        }
+      }
+
+      document.getElementById('btnBack').addEventListener('click', () => { location.href = 'index.html'; });
+
+      const searchInput = document.getElementById('searchInput');
+      const searchClear = document.getElementById('searchClear');
+      function syncSearchClear() {
+        searchClear.classList.toggle('show', searchInput.value.length > 0);
+      }
+      searchInput.addEventListener('input', function () {
+        searchQuery = searchInput.value;
+        syncSearchClear();
+        render();
+      });
+      searchClear.addEventListener('click', function () {
+        searchInput.value = '';
+        searchQuery = '';
+        syncSearchClear();
+        render();
+        searchInput.focus();
+      });
+
+      document.getElementById('btnNew').addEventListener('click', () => {
+        const now = Date.now();
+        const chats = loadChats();
+        const chat = { id: uid(), title: 'Yeni sohbet', messages: [], updated: now, created: now, pinned: false };
+        chats.push(chat); saveChats(chats);
+        localStorage.setItem(ACTIVE, chat.id);
+        location.href = 'index.html';
+      });
+
+      document.getElementById('actDelete').addEventListener('click', () => {
+        if (!activeId) return;
+        saveChats(loadChats().filter(c => c.id !== activeId));
+        if (localStorage.getItem(ACTIVE) === activeId) localStorage.removeItem(ACTIVE);
+        closeSheet(); render();
+      });
+      document.getElementById('actPin').addEventListener('click', () => {
+        if (!activeId) return;
+        const chats = loadChats();
+        const chat = chats.find(c => c.id === activeId);
+        if (chat) { chat.pinned = !chat.pinned; saveChats(chats); }
+        closeSheet(); render();
+      });
+      document.getElementById('actRename').addEventListener('click', () => {
+        const chat = loadChats().find(c => c.id === activeId);
+        if (!chat) return;
+        renameInput.value = chat.title || '';
+        ctx.classList.remove('show');
+        if (selectedFloat) { selectedFloat.style.transition = 'opacity .2s'; selectedFloat.style.setProperty('opacity', '0', 'important'); }
+        dlg.classList.add('show');
+        setTimeout(() => { try { renameInput.focus(); renameInput.select(); } catch (_) {} }, 260);
+      });
+      function renameKaydet() {
+        const name = renameInput.value.trim();
+        if (!name || !activeId) return;
+        const chats = loadChats();
+        const chat = chats.find(c => c.id === activeId);
+        if (chat) { chat.title = name; saveChats(chats); }
+        closeSheet(); render();
+      }
+      document.getElementById('dlgOk').addEventListener('click', renameKaydet);
+      document.getElementById('dlgCancel').addEventListener('click', closeSheet);
+      renameInput.addEventListener('keydown', e => { if (e.key === 'Enter') renameKaydet(); });
+
+      overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) closeSheet(); });
+
+      /* ---- Liquid glass fiziği (perf kapalıyken) ---- */
+      (function () {
+        const SEL = '.back, .new-btn, .ctx-menu, .dlg-btn';
+        const K = 320, C = 17;
+        const durumlar = new WeakMap();
+        const sinirla = (v, a, b) => Math.max(a, Math.min(b, v));
+
+        function durum(el) {
+          let st = durumlar.get(el);
+          if (!st) {
+            st = { x: 0, y: 0, sx: 1, sy: 1, vx: 0, vy: 0, vsx: 0, vsy: 0,
+                   tx: 0, ty: 0, tsx: 1, tsy: 1, raf: 0, last: 0, basili: false,
+                   w: 0, h: 0, ox: 0, oy: 0 };
+            durumlar.set(el, st);
+          }
+          return st;
+        }
+
+        function uygula(el, st) {
+          const cx = (1 - st.sx) * (st.w / 2 - st.ox);
+          const cy = (1 - st.sy) * (st.h / 2 - st.oy);
+          el.style.translate = (st.x + cx).toFixed(2) + 'px ' + (st.y + cy).toFixed(2) + 'px';
+          el.style.scale = st.sx.toFixed(4) + ' ' + st.sy.toFixed(4);
+        }
+
+        function adim(el, st, now) {
+          let dt = Math.min((now - st.last) / 1000, 1 / 30);
+          st.last = now;
+          const n = 2, h = dt / n;
+          for (let i = 0; i < n; i++) {
+            st.vx += (-K * (st.x - st.tx) - C * st.vx) * h;   st.x += st.vx * h;
+            st.vy += (-K * (st.y - st.ty) - C * st.vy) * h;   st.y += st.vy * h;
+            st.vsx += (-K * (st.sx - st.tsx) - C * st.vsx) * h; st.sx += st.vsx * h;
+            st.vsy += (-K * (st.sy - st.tsy) - C * st.vsy) * h; st.sy += st.vsy * h;
+          }
+          uygula(el, st);
+          const dinlendi = !st.basili &&
+            Math.abs(st.x - st.tx) < 0.05 && Math.abs(st.y - st.ty) < 0.05 &&
+            Math.abs(st.sx - st.tsx) < 0.002 && Math.abs(st.sy - st.tsy) < 0.002 &&
+            Math.abs(st.vx) + Math.abs(st.vy) < 0.5 && Math.abs(st.vsx) + Math.abs(st.vsy) < 0.05;
+          if (dinlendi) {
+            st.raf = 0;
+            el.style.translate = '';
+            el.style.scale = '';
+            st.x = st.y = 0; st.sx = st.sy = 1; st.vx = st.vy = st.vsx = st.vsy = 0;
+            return;
+          }
+          st.raf = requestAnimationFrame(t => adim(el, st, t));
+        }
+
+        function baslat(el, st) {
+          if (st.raf) return;
+          st.last = performance.now();
+          st.raf = requestAnimationFrame(t => adim(el, st, t));
+        }
+
+        function basmaOlcegi(w, h) {
+          const m = Math.max(w, h);
+          if (m < 70) return 1.13;
+          if (m < 150) return 1.07;
+          if (m < 300) return 1.035;
+          return 1.018;
+        }
+
+        document.addEventListener('pointerdown', e => {
+          if (document.body.classList.contains('perf')) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const el = e.target.closest && e.target.closest(SEL);
+          if (!el) return;
+
+          const st = durum(el);
+          const rect = el.getBoundingClientRect();
+          st.w = el.offsetWidth || rect.width;
+          st.h = el.offsetHeight || rect.height;
+          const to = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+          st.ox = isNaN(to[0]) ? st.w / 2 : to[0];
+          st.oy = isNaN(to[1]) ? st.h / 2 : to[1];
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const P = basmaOlcegi(st.w, st.h);
+          const lim = Math.min(12, st.w * 0.2);
+          const yaricap = sinirla(Math.min(st.w, st.h) * 1.3, 50, 120);
+
+          st.basili = true;
+          el.style.setProperty('--gr', yaricap + 'px');
+          if (!el.__pf && getComputedStyle(el).position === 'static') { el.__pf = true; el.style.position = 'relative'; }
+      el.style.isolation = 'isolate';
+      clearTimeout(el.__pt);
+      el.classList.add('glow-on');
+
+          const hedefle = (px, py) => {
+            el.style.setProperty('--gx', sinirla(px - rect.left, 0, rect.width) + 'px');
+            el.style.setProperty('--gy', sinirla(py - rect.top, 0, rect.height) + 'px');
+            const ox = px - cx, oy = py - cy;
+            const ex = Math.min(Math.abs(ox) / st.w, 1.2);
+            const ey = Math.min(Math.abs(oy) / st.h, 1.2);
+            st.tsx = Math.min(P + 0.10 * ex - 0.04 * ey, 1.35);
+            st.tsy = Math.min(P + 0.10 * ey - 0.04 * ex, 1.35);
+            st.tx = Math.sign(ox) * lim * (1 - Math.exp(-Math.abs(ox) / st.w));
+            st.ty = Math.sign(oy) * lim * (1 - Math.exp(-Math.abs(oy) / st.h));
+            baslat(el, st);
+          };
+
+          const hareket = ev => { if (ev.pointerId === e.pointerId) hedefle(ev.clientX, ev.clientY); };
+          const birak = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            document.removeEventListener('pointermove', hareket);
+            document.removeEventListener('pointerup', birak);
+            document.removeEventListener('pointercancel', birak);
+            st.basili = false;
+            st.tx = st.ty = 0; st.tsx = st.tsy = 1;
+            el.classList.remove('glow-on');
+        el.__pt = setTimeout(() => { if (!el.classList.contains('glow-on')) { if (el.__pf) { el.style.position = ''; el.__pf = false; } el.style.isolation = ''; } }, 360);
+            baslat(el, st);
+          };
+          document.addEventListener('pointermove', hareket);
+          document.addEventListener('pointerup', birak);
+          document.addEventListener('pointercancel', birak);
+          hedefle(e.clientX, e.clientY);
+        });
+      })();
+
+      render();
+    })();
+  </script>
+
+<script>
+/* Tuşlar klavyeyi tetiklemesin; üst/alt öğeler görünür alanda kalsın */
+(function(){
+  const r=document.documentElement, vv=window.visualViewport;
+  function g(){ if(!vv)return; r.style.setProperty('--vt',Math.max(0,vv.offsetTop)+'px'); if(window.scrollY)window.scrollTo(0,0); }
+  if(vv){vv.addEventListener('resize',g);vv.addEventListener('scroll',g);} g();
+  document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest&&e.target.closest('button, a, [role="button"]');
+    if(b&&(e.pointerType==='touch'||e.pointerType==='pen')&&!b.closest('input,textarea')) e.preventDefault();
+  },{passive:false,capture:true});
+})();
+</script>
+
+</body>
+</html>

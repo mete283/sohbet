@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#f9f9f7">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Ayarlar · Lui</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #f9f9f7; color: #111;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  html.dark, body.dark { background: #121214; }
+  body.dark { color: #f2f2f3; color-scheme: dark; }
+
+  .page {
+    height: 100%; display: flex; flex-direction: column;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-shrink: 0; }
+  .back {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: #fff; border: 1px solid #e2e2e2;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; padding: 0;
+  }
+  body.dark .back { background: #1e1e21; border-color: #35353a; }
+  .back svg { width: 20px; height: 20px; stroke: #111; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  body.dark .back svg { stroke: #f2f2f3; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; margin-left: 4px; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    min-height: 58px; padding: 0 16px; border: none; border-radius: 18px;
+    background: #fff; color: inherit; font: inherit; font-size: 16px; font-weight: 550;
+    text-align: left; cursor: default;
+  }
+  body.dark .row { background: #1e1e21; }
+  .row svg.ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .row .txt { flex: 1; min-width: 0; }
+  .row .sub { display: block; font-size: 12.5px; font-weight: 400; color: #8e8e93; margin-top: 2px; }
+  .toggle {
+    flex: none; width: 46px; height: 28px; border-radius: 14px;
+    background: #c9c9cc; position: relative; transition: background .2s ease; border: 0; padding: 0; cursor: pointer;
+  }
+  body.dark .toggle { background: #4a4a50; }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s ease;
+  }
+  .row.on .toggle, body.dark .row.on .toggle { background: #1a73ff; }
+  .row.on .toggle::after { transform: translateX(18px); }
+
+  a.row, .row.link { text-decoration: none; cursor: pointer; }
+  .row .chev { width: 18px; height: 18px; flex: none; fill: none; stroke: #8e8e93; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .row.link:active { opacity: .7; }
+
+  .ver-pill {
+    flex: none;
+    min-width: 52px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 14px;
+    background: rgba(128,128,128,.14);
+    color: #6e6e73;
+    font-size: 13.5px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.02em;
+  }
+  body.dark .ver-pill {
+    background: rgba(255,255,255,.10);
+    color: #a0a0a6;
+  }
+
+  /* Liquid glass (performans modu kapalıyken) */
+  body:not(.perf) .back {
+    background: rgba(255,255,255,.48); border: 1px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  body.dark:not(.perf) .back {
+    background: rgba(44,44,50,.5); border-color: rgba(255,255,255,.14);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.06),
+                inset 0 1px 1px rgba(255,255,255,.2), inset 0 -1px 1px rgba(0,0,0,.3);
+  }
+
+  body:not(.perf) { --ga: .55; }
+  body.dark:not(.perf) { --ga: .32; }
+  body:not(.perf) .back { position: relative; isolation: isolate; touch-action: none; }
+  body:not(.perf) .back::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: -1; opacity: 0; transition: opacity .28s ease;
+    background:
+      radial-gradient(circle var(--gr, 90px) at var(--gx, 50%) var(--gy, 50%),
+        rgba(255,255,255,var(--ga,.55)) 0%, rgba(255,255,255,calc(var(--ga,.55) * .65)) 30%,
+        rgba(255,255,255,calc(var(--ga,.55) * .25)) 62%, rgba(255,255,255,0) 100%),
+      rgba(0,0,0,.04);
+  }
+  body:not(.perf) .glow-on::before { opacity: 1; transition: opacity .12s ease; }
+    body.perf *, body.perf *::before, body.perf *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+  /* Satırlar: performans modu açıkken ki düz görünüm (kalın beyaz cam çizgisi yok) */
+  html body:not(.zz) .row {
+    background: #fff; border: none; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html body.dark:not(.zz) .row { background: #1e1e21; }
+
+  /* ===== KARANLIK TEMA: açık temadaki gri cam ile aynı ===== */
+  html body.dark:not(.perf) :is(.back, .ctx-menu) {
+    background: rgba(255,255,255,.48); border: 1px solid rgba(255,255,255,.75); color: #111;
+    -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: 0 6px 24px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06),
+                inset 0 2px 1.5px rgba(255,255,255,1), inset 0 -1px 1px rgba(0,0,0,.05);
+  }
+  html body.dark:not(.perf) :is(.back, .ctx-menu) svg { stroke: #111; }
+  html body.dark:not(.perf) .ctx-item { color: #111; }
+  html body.dark:not(.perf) .ctx-item.danger { color: #ff3b30; }
+  html body.dark:not(.perf) .ctx-item:active { background: rgba(0,0,0,.07); }
+
+  /* ===== SAF LIQUID GLASS (iOS 26/27): kırılma + ince cam + speküler kenar ===== */
+  html body:not(.perf):not(.zz) :is(.back) {
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.05) 45%, rgba(255,255,255,.12));
+    border: 1px solid rgba(255,255,255,.22);
+    -webkit-backdrop-filter: blur(5px) saturate(1.9) brightness(1.06); backdrop-filter: blur(5px) saturate(1.9) brightness(1.06);
+    box-shadow: 0 10px 32px rgba(0,0,0,.13), 0 0 0 .5px rgba(0,0,0,.07),
+                inset 0 1.5px 1px rgba(255,255,255,.85), inset 0 -1px 1px rgba(255,255,255,.35),
+                inset 0 0 16px rgba(255,255,255,.14);
+  }
+  html body:not(.perf):not(.zz) :is() {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.42) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.40), rgba(255,255,255,.22));
+    -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.05); backdrop-filter: blur(12px) saturate(1.9) brightness(1.05);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is(.back) {
+    -webkit-backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08); backdrop-filter: url(#lgRefract) blur(2px) saturate(1.9) brightness(1.08);
+  }
+  html.lg-refract body:not(.perf):not(.zz) :is() {
+    -webkit-backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06); backdrop-filter: url(#lgRefract) blur(7px) saturate(1.9) brightness(1.06);
+  }
+  /* Speküler kenar: üst-sol ve alt-sağda parlayan, ortada kaybolan cam kenarı */
+  html body:not(.perf):not(.zz) :is(.back)::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.3px;
+    pointer-events: none; z-index: 3;
+    background: linear-gradient(140deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.18) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.16) 74%, rgba(255,255,255,.85) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
+  }
+  html body:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.42), rgba(255,255,255,.2)); }
+  html body:not(.perf):not(.zz) .msg-float::after { position: sticky; display: block; }
+
+  /* Karanlık tema: koyu, saydam cam + açık yazı (artık açık temaya zorlanmıyor) */
+  html body.dark:not(.perf):not(.zz) :is(.back) {
+    color: #f2f2f3;
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%, rgba(255,255,255,.06));
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 10px 32px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10),
+                inset 0 1.5px 1px rgba(255,255,255,.45), inset 0 -1px 1px rgba(255,255,255,.12),
+                inset 0 0 16px rgba(255,255,255,.05);
+  }
+  html body.dark:not(.perf):not(.zz) :is() {
+    background:
+      radial-gradient(120% 70% at 15% 0%, rgba(255,255,255,.18) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(40,40,46,.46), rgba(24,24,28,.40));
+  }
+  html body.dark:not(.perf):not(.zz) .msg.pressing { background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.1)); }
+  html body.dark:not(.perf):not(.zz) :is(.back)::after {
+    background: linear-gradient(140deg, rgba(255,255,255,.7) 0%, rgba(255,255,255,.1) 26%, rgba(255,255,255,0) 48%, rgba(255,255,255,.1) 74%, rgba(255,255,255,.55) 100%);
+  }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .msg-pop-btn, .plus-menu-item, .ctx-item, .msg-pop-time, .dlg-btn) { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .msg-pop-time { color: #a8a8ae; background: rgba(255,255,255,.06); border-bottom-color: rgba(255,255,255,.1); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item, .plus-menu-item, .msg-pop-btn, .ctx-item):active { background: rgba(255,255,255,.14); }
+  html body.dark:not(.perf):not(.zz) :is(.menu-item.danger, .ctx-item.danger) { color: #ff6b61; }
+  html body.dark:not(.perf):not(.zz) :is(.back) svg[stroke="#000"] { stroke: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) :is(.msg-pop-btn, .plus-menu-item) svg { color: #e6e6ea; }
+  html body.dark:not(.perf):not(.zz) .model-menu .plus-menu-item small, html body.dark:not(.perf):not(.zz) .model-section { color: #9a9aa0; }
+  html body.dark:not(.perf):not(.zz) :is(#plusMenu, .model-menu) .plus-menu-item .lock { color: #f2f2f3; }
+  html body.dark:not(.perf):not(.zz) .copy-btn.copied { color: #5bd68a; }
+  html body.dark:not(.perf):not(.zz) .back svg { stroke: #f2f2f3; }
+
+/* ===== iOS 26/27 SAF CAM v2: iç beyaz yansıma/neon yok, kenar çizgisi çapraz (sol-üst + sağ-alt) ===== */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(255,255,255,.26) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(255,255,255,.34) !important;
+}
+html.lg-refract body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; backdrop-filter: blur(14px) saturate(1.5) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu) {
+  background: rgba(44,44,50,.42) !important;
+  border: 1px solid rgba(255,255,255,.06) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.06) !important;
+  color: #f2f2f3 !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.menu,.msg-popover,.plus-menu,.dlg,.ctx-menu) {
+  background: rgba(30,30,35,.55) !important;
+}
+html body.dark:not(.perf):not(.zz) .msg.pressing, html body:not(.perf):not(.zz) .msg.pressing { background: rgba(255,255,255,.18) !important; }
+/* Çapraz kenar çizgisi */
+html body:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.35) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.35) 86%, rgba(255,255,255,.95) 100%) !important;
+}
+html body.dark:not(.perf):not(.zz) :is(.capsule,.menu-btn,.down-btn,.plus,.plus.model-pill,.msg,.copy-btn,.msg-float,.menu,.msg-popover,.plus-menu,.dlg,.back,.search-capsule,.ctx-menu)::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,.22) 14%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.22) 86%, rgba(255,255,255,.65) 100%) !important;
+}
+
+
+/* Çıkış (geri) tuşu: parmak takip eden parıltı, tuş sınırında kırpılır */
+body:not(.perf) .back::before { display:block !important; background: radial-gradient(circle var(--gr,90px) at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,.18) 62%, rgba(255,255,255,0) 100%), rgba(0,0,0,.085); }
+body:not(.perf) .back.glow-on::before { opacity: 1 !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="lgRefract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' preserveAspectRatio='none'><defs><linearGradient id='l' x1='0' x2='.16' y1='0' y2='0'><stop offset='0' stop-color='rgb(255,128,128)'/><stop offset='1' stop-color='rgb(255,128,128)' stop-opacity='0'/></linearGradient><linearGradient id='r' x1='.84' x2='1' y1='0' y2='0'><stop offset='0' stop-color='rgb(0,128,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(0,128,128)'/></linearGradient><linearGradient id='t' x1='0' x2='0' y1='0' y2='.22'><stop offset='0' stop-color='rgb(128,255,128)'/><stop offset='1' stop-color='rgb(128,255,128)' stop-opacity='0'/></linearGradient><linearGradient id='b' x1='0' x2='0' y1='.78' y2='1'><stop offset='0' stop-color='rgb(128,0,128)' stop-opacity='0'/><stop offset='1' stop-color='rgb(128,0,128)'/></linearGradient></defs><rect width='100' height='100' fill='rgb(128,128,128)'/><rect width='100' height='100' fill='url(%23l)'/><rect width='100' height='100' fill='url(%23r)'/><rect width='100' height='100' fill='url(%23t)'/><rect width='100' height='100' fill='url(%23b)'/></svg>" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script>(function(){try{var ua=navigator.userAgent;if(window.CSS&&CSS.supports&&window.chrome&&!/iPhone|iPad|iPod|Firefox/.test(ua)){document.documentElement.classList.add('lg-refract');}}catch(e){}})();</script>
+
+  <div class="page">
+    <div class="top">
+      <button class="back" id="btnBack" type="button" aria-label="Geri">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="title">Ayarlar</div>
+    </div>
+    <div class="list">
+      <div class="row" id="darkRow">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span class="txt">Karanlık mod</span>
+        <button class="toggle" type="button" role="switch" aria-checked="false"></button>
+      </div>
+      <div class="row" id="perfRow">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+        <span class="txt">Performans modu<span class="sub">Blur ve liquid glass efektlerini kapatır</span></span>
+        <button class="toggle" type="button" role="switch" aria-checked="false"></button>
+      </div>
+      <button class="row link" id="updatesRow" type="button">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 12a9 9 0 0 1 15.5-6.2"/><polyline points="18.5 2 18.5 6 14.5 6"/><polyline points="5.5 22 5.5 18 9.5 18"/><path d="M12 8v5"/><polyline points="9.5 11 12 13.5 14.5 11"/></svg>
+        <span class="txt">Güncellemeler</span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <div class="row" id="versionRow">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+        <span class="txt">Sürüm</span>
+        <span class="ver-pill">1.0.0.6 (Beta)</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const darkRow = document.getElementById('darkRow');
+      const perfRow = document.getElementById('perfRow');
+      const get = k => { try { return localStorage.getItem(k) === '1'; } catch (_) { return false; } };
+      const set = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (_) {} };
+
+      function dark(on, save) {
+        document.documentElement.classList.toggle('dark', on);
+        document.body.classList.toggle('dark', on);
+        darkRow.classList.toggle('on', on);
+        darkRow.querySelector('.toggle').setAttribute('aria-checked', on ? 'true' : 'false');
+        if (meta) meta.setAttribute('content', on ? '#121214' : '#f9f9f7');
+        if (save) set('qds_dark', on);
+      }
+      function perf(on, save) {
+        document.body.classList.toggle('perf', on);
+        perfRow.classList.toggle('on', on);
+        perfRow.querySelector('.toggle').setAttribute('aria-checked', on ? 'true' : 'false');
+        if (save) set('qds_perf', on);
+      }
+      dark(get('qds_dark'), false);
+      perf(get('qds_perf'), false);
+
+      darkRow.querySelector('.toggle').addEventListener('click', () => dark(!document.body.classList.contains('dark'), true));
+      perfRow.querySelector('.toggle').addEventListener('click', () => perf(!document.body.classList.contains('perf'), true));
+      document.getElementById('updatesRow').addEventListener('click', () => { location.href = 'güncellemeler.html'; });
+      document.getElementById('btnBack').addEventListener('click', () => { location.href = 'index.html'; });
+      /* ---- Liquid glass fiziği (perf kapalıyken) ---- */
+      (function () {
+        const SEL = '.back';
+        const K = 320, C = 17;
+        const durumlar = new WeakMap();
+        const sinirla = (v, a, b) => Math.max(a, Math.min(b, v));
+
+        function durum(el) {
+          let st = durumlar.get(el);
+          if (!st) {
+            st = { x: 0, y: 0, sx: 1, sy: 1, vx: 0, vy: 0, vsx: 0, vsy: 0,
+                   tx: 0, ty: 0, tsx: 1, tsy: 1, raf: 0, last: 0, basili: false,
+                   w: 0, h: 0, ox: 0, oy: 0 };
+            durumlar.set(el, st);
+          }
+          return st;
+        }
+
+        function uygula(el, st) {
+          const cx = (1 - st.sx) * (st.w / 2 - st.ox);
+          const cy = (1 - st.sy) * (st.h / 2 - st.oy);
+          el.style.translate = (st.x + cx).toFixed(2) + 'px ' + (st.y + cy).toFixed(2) + 'px';
+          el.style.scale = st.sx.toFixed(4) + ' ' + st.sy.toFixed(4);
+        }
+
+        function adim(el, st, now) {
+          let dt = Math.min((now - st.last) / 1000, 1 / 30);
+          st.last = now;
+          const n = 2, h = dt / n;
+          for (let i = 0; i < n; i++) {
+            st.vx += (-K * (st.x - st.tx) - C * st.vx) * h;   st.x += st.vx * h;
+            st.vy += (-K * (st.y - st.ty) - C * st.vy) * h;   st.y += st.vy * h;
+            st.vsx += (-K * (st.sx - st.tsx) - C * st.vsx) * h; st.sx += st.vsx * h;
+            st.vsy += (-K * (st.sy - st.tsy) - C * st.vsy) * h; st.sy += st.vsy * h;
+          }
+          uygula(el, st);
+          const dinlendi = !st.basili &&
+            Math.abs(st.x - st.tx) < 0.05 && Math.abs(st.y - st.ty) < 0.05 &&
+            Math.abs(st.sx - st.tsx) < 0.002 && Math.abs(st.sy - st.tsy) < 0.002 &&
+            Math.abs(st.vx) + Math.abs(st.vy) < 0.5 && Math.abs(st.vsx) + Math.abs(st.vsy) < 0.05;
+          if (dinlendi) {
+            st.raf = 0;
+            el.style.translate = '';
+            el.style.scale = '';
+            st.x = st.y = 0; st.sx = st.sy = 1; st.vx = st.vy = st.vsx = st.vsy = 0;
+            return;
+          }
+          st.raf = requestAnimationFrame(t => adim(el, st, t));
+        }
+
+        function baslat(el, st) {
+          if (st.raf) return;
+          st.last = performance.now();
+          st.raf = requestAnimationFrame(t => adim(el, st, t));
+        }
+
+        function basmaOlcegi(w, h) {
+          const m = Math.max(w, h);
+          if (m < 70) return 1.13;
+          if (m < 150) return 1.07;
+          if (m < 300) return 1.035;
+          return 1.018;
+        }
+
+        document.addEventListener('pointerdown', e => {
+          if (document.body.classList.contains('perf')) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const el = e.target.closest && e.target.closest(SEL);
+          if (!el) return;
+
+          const st = durum(el);
+          const rect = el.getBoundingClientRect();
+          st.w = el.offsetWidth || rect.width;
+          st.h = el.offsetHeight || rect.height;
+          const to = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+          st.ox = isNaN(to[0]) ? st.w / 2 : to[0];
+          st.oy = isNaN(to[1]) ? st.h / 2 : to[1];
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const P = basmaOlcegi(st.w, st.h);
+          const lim = Math.min(12, st.w * 0.2);
+          const yaricap = sinirla(Math.min(st.w, st.h) * 1.3, 50, 120);
+
+          st.basili = true;
+          el.style.setProperty('--gr', yaricap + 'px');
+          el.classList.add('glow-on');
+
+          const hedefle = (px, py) => {
+            el.style.setProperty('--gx', sinirla(px - rect.left, 0, rect.width) + 'px');
+            el.style.setProperty('--gy', sinirla(py - rect.top, 0, rect.height) + 'px');
+            const ox = px - cx, oy = py - cy;
+            const ex = Math.min(Math.abs(ox) / st.w, 1.2);
+            const ey = Math.min(Math.abs(oy) / st.h, 1.2);
+            st.tsx = Math.min(P + 0.10 * ex - 0.04 * ey, 1.35);
+            st.tsy = Math.min(P + 0.10 * ey - 0.04 * ex, 1.35);
+            st.tx = Math.sign(ox) * lim * (1 - Math.exp(-Math.abs(ox) / st.w));
+            st.ty = Math.sign(oy) * lim * (1 - Math.exp(-Math.abs(oy) / st.h));
+            baslat(el, st);
+          };
+
+          const hareket = ev => { if (ev.pointerId === e.pointerId) hedefle(ev.clientX, ev.clientY); };
+          const birak = ev => {
+            if (ev.pointerId !== e.pointerId) return;
+            document.removeEventListener('pointermove', hareket);
+            document.removeEventListener('pointerup', birak);
+            document.removeEventListener('pointercancel', birak);
+            st.basili = false;
+            st.tx = st.ty = 0; st.tsx = st.tsy = 1;
+            el.classList.remove('glow-on');
+            baslat(el, st);
+          };
+          document.addEventListener('pointermove', hareket);
+          document.addEventListener('pointerup', birak);
+          document.addEventListener('pointercancel', birak);
+          hedefle(e.clientX, e.clientY);
+        });
+      })();
+
+    })();
+  </script>
+
+<script>
+/* Tuşlar klavyeyi tetiklemesin; üst/alt öğeler görünür alanda kalsın */
+(function(){
+  const r=document.documentElement, vv=window.visualViewport;
+  function g(){ if(!vv)return; r.style.setProperty('--vt',Math.max(0,vv.offsetTop)+'px'); if(window.scrollY)window.scrollTo(0,0); }
+  if(vv){vv.addEventListener('resize',g);vv.addEventListener('scroll',g);} g();
+  document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest&&e.target.closest('button, a, [role="button"]');
+    if(b&&(e.pointerType==='touch'||e.pointerType==='pen')&&!b.closest('input,textarea')) e.preventDefault();
+  },{passive:false,capture:true});
+})();
+</script>
+
+</body>
+</html>
